@@ -146,7 +146,7 @@ class StageFrozenOperationalRuntimeTests(unittest.TestCase):
                                            first_io_source_stage=source_stage)
         self.assertEqual(raised.exception.code, 'overlapping_inputs')
 
-    def _first_io_fixture(self, output_name, mutation=None):
+    def _first_io_fixture(self, output_name, mutation=None, *, continuous_runtime=False):
         source_stage = self.root / f'{output_name}-source-stage'
         source_stage.mkdir(mode=0o700)
         runtime_root = source_stage / 'runtime'
@@ -154,7 +154,9 @@ class StageFrozenOperationalRuntimeTests(unittest.TestCase):
         module_map = {}
         for name in sorted(frozen.MODULES):
             raw = (stage.HERE / name).read_bytes()
-            if name == 'cleanup_diagnostics.py':
+            if continuous_runtime and name == stage.CONTINUOUS_ENTRYPOINT:
+                raw += b'\n# Synthetic admitted diagnostic policy: H12_FUSE_SECONDS = 90.0\n'
+            elif name == 'cleanup_diagnostics.py':
                 raw += b'\n# Distinct synthetic source-stage bytes; never executed.\n'
             target = runtime_root / name
             target.write_bytes(raw); target.chmod(0o600)
@@ -205,17 +207,32 @@ class StageFrozenOperationalRuntimeTests(unittest.TestCase):
                 self.assertNotIn('first_io_source_stage', receipt)
                 return
             receipt = stage.stage_frozen_runtime(self.helper, self.native, self.native_hash, output,
-                                                 first_io_source_stage=source_stage)
+                                                 first_io_source_stage=source_stage,
+                                                 continuous_runtime=continuous_runtime)
         self.assertEqual(receipt['state'], 'STAGED_FROZEN_NOT_EXECUTED')
         self.assertEqual(receipt['first_io_source_stage'], identity)
         manifest = json.loads((output / 'stage/Contents' / frozen.MANIFEST_PATH).read_bytes())
-        self.assertEqual(manifest['backend']['module_sha256'], module_map)
-        self.assertEqual(receipt['module_sha256'], module_map)
-        self.assertEqual(len(module_map), 9)
+        expected_map = dict(module_map)
+        if continuous_runtime:
+            entrypoint = stage.CONTINUOUS_ENTRYPOINT
+            expected_map[entrypoint] = sha((stage.HERE / entrypoint).read_bytes())
+            self.assertEqual(expected_map[entrypoint], stage.CONTINUOUS_ENTRYPOINT_SHA256)
+            self.assertEqual(receipt['continuous_runtime_profile']['profile'], 'continuous-v1')
+            self.assertEqual(receipt['continuous_runtime_profile']['changed_modules'], [entrypoint])
+            self.assertEqual(receipt['continuous_runtime_profile']['entrypoint_sha256'], expected_map[entrypoint])
+            copied_entrypoint = (output / 'stage/Contents/Resources/ManagedOperationalRuntime' / entrypoint)
+            self.assertEqual(copied_entrypoint.read_bytes(), (stage.HERE / entrypoint).read_bytes())
+            self.assertNotIn(b'H12_FUSE_SECONDS', copied_entrypoint.read_bytes())
+        self.assertEqual(manifest['backend']['module_sha256'], expected_map)
+        self.assertEqual(receipt['module_sha256'], expected_map)
+        self.assertEqual(len(expected_map), 9)
         self.assertNotEqual(module_map['cleanup_diagnostics.py'], sha((stage.HERE / 'cleanup_diagnostics.py').read_bytes()))
 
     def test_first_io_frozen_staging_binds_identity_and_exact_manifest_map(self):
         self._first_io_fixture('first-io-positive')
+
+    def test_continuous_frozen_staging_changes_only_canonical_entrypoint(self):
+        self._first_io_fixture('first-io-continuous', continuous_runtime=True)
 
     def test_first_io_result_or_manifest_map_mismatch_cannot_get_success_receipt(self):
         self._first_io_fixture('first-io-result-mismatch', 'result-map')

@@ -24,6 +24,8 @@ MAX_ENTRIES = 20_000
 MAX_FILE_BYTES = 128 * 1024 * 1024
 MAX_TOTAL_BYTES = 1024 * 1024 * 1024
 HELPER_NAME = 'UPSOperationalHelper.app'
+CONTINUOUS_ENTRYPOINT_SHA256 = 'd89e56de325acd325f29a12596c50f4466e10521d6924e8bec868a1204f07ac3'
+CONTINUOUS_ENTRYPOINT = 'managed_operational_entrypoint.py'
 ALLOWED_LINKS = {
     'Contents/Frameworks/base_library.zip': ('../Resources/base_library.zip',
                                                 'Contents/Resources/base_library.zip'),
@@ -276,7 +278,8 @@ def _write_receipt(root: Path, value: dict[str, Any]) -> None:
 
 
 def stage_frozen_runtime(helper_app: Path, native_producer: Path, native_sha256: str,
-                         output_root: Path, *, first_io_source_stage: Path | None = None) -> dict[str, Any]:
+                         output_root: Path, *, first_io_source_stage: Path | None = None,
+                         continuous_runtime: bool = False) -> dict[str, Any]:
     """Copy and validate a frozen helper candidate; never execute or sign inputs."""
     helper_app, native_producer, output_root = map(Path, (helper_app, native_producer, output_root))
     deadline = time.monotonic() + MAX_SECONDS
@@ -288,6 +291,8 @@ def stage_frozen_runtime(helper_app: Path, native_producer: Path, native_sha256:
         selected = None
         backend_source = None
         expected_modules = None
+        module_sources = None
+        continuous_entrypoint_sha256 = None
         if first_io_source_stage is not None:
             validator = prepare._load_source('first_io_source_stage_validator',
                                              HERE / 'first_io_source_stage.py')
@@ -296,13 +301,27 @@ def stage_frozen_runtime(helper_app: Path, native_producer: Path, native_sha256:
             except Exception as error:
                 raise FrozenStageError('first_io_source_stage') from error
             backend_source = selected.runtime_root
-            expected_modules = selected.runtime_map
+            expected_modules = dict(selected.runtime_map)
+            if continuous_runtime:
+                canonical_entrypoint = prepare._HERE / CONTINUOUS_ENTRYPOINT
+                canonical_raw, _ = prepare._read_regular(canonical_entrypoint, prepare._MAX_MODULE,
+                                                          'continuous_entrypoint')
+                continuous_entrypoint_sha256 = _sha(canonical_raw)
+                _need(continuous_entrypoint_sha256 == CONTINUOUS_ENTRYPOINT_SHA256 and
+                      not any(marker in canonical_raw for marker in (
+                          b'H12_FUSE_SECONDS', b'h12-fuse-status.json',
+                          b'h12_deadline_before_capture')), 'continuous_entrypoint_policy')
+                expected_modules[CONTINUOUS_ENTRYPOINT] = continuous_entrypoint_sha256
+                module_sources = {name: selected.runtime_root / name for name in selected.runtime_map}
+                module_sources[CONTINUOUS_ENTRYPOINT] = canonical_entrypoint
             output_candidate = Path(output_root)
             _need(output_candidate.is_absolute() and '..' not in output_candidate.parts,
                   'output_path')
             stage_root = Path(first_io_source_stage).resolve(strict=True)
             _need(output_candidate != stage_root and output_candidate not in stage_root.parents
                   and stage_root not in output_candidate.parents, 'overlapping_inputs')
+        elif continuous_runtime:
+            raise FrozenStageError('continuous_requires_first_io_stage')
         _canonical_input(helper_app, HELPER_NAME, prepare)
         helper_fd, helper_rows, helper_ids, helper_root_id, helper_bytes = _scan_helper(
             helper_app, normalizer, common, prepare, deadline)
@@ -311,8 +330,8 @@ def stage_frozen_runtime(helper_app: Path, native_producer: Path, native_sha256:
         module_hashes = {}
         module_snapshots = {}
         for name in sorted(frozen.MODULES):
-            source_root = backend_source or prepare._HERE
-            raw, identity = prepare._read_regular(source_root / name, prepare._MAX_MODULE, 'module_source')
+            source = module_sources[name] if module_sources is not None else (backend_source or prepare._HERE) / name
+            raw, identity = prepare._read_regular(source, prepare._MAX_MODULE, 'module_source')
             module_hashes[name] = _sha(raw)
             module_snapshots[name] = (raw, identity)
         if expected_modules is not None:
@@ -382,7 +401,8 @@ def stage_frozen_runtime(helper_app: Path, native_producer: Path, native_sha256:
             result = prepare.prepare_candidate(contents, swift_pin, native_sha256, frozen=True)
         else:
             result = prepare.prepare_candidate(contents, swift_pin, native_sha256, frozen=True,
-                backend_source=backend_source, expected_module_sha256=expected_modules)
+                backend_source=backend_source, expected_module_sha256=expected_modules,
+                module_sources=module_sources)
             _need(type(result) is dict and result.get('module_sha256') == expected_modules == module_hashes,
                   'stage_packager_module_map')
             try:
@@ -406,8 +426,8 @@ def stage_frozen_runtime(helper_app: Path, native_producer: Path, native_sha256:
         current_native, current_native_id = _read_native(native_producer, native_sha256, prepare)
         _need(current_native == native_raw and current_native_id == native_id, 'native_changed')
         for name, (expected_raw, expected_identity) in module_snapshots.items():
-            current, current_identity = prepare._read_regular((backend_source or prepare._HERE) / name, prepare._MAX_MODULE,
-                                                               'module_changed')
+            source = module_sources[name] if module_sources is not None else (backend_source or prepare._HERE) / name
+            current, current_identity = prepare._read_regular(source, prepare._MAX_MODULE, 'module_changed')
             _need(current == expected_raw and current_identity == expected_identity, 'module_changed')
         _need(time.monotonic() < deadline, 'deadline')
         _check_output_root(output_root, root_identity)
@@ -430,6 +450,13 @@ def stage_frozen_runtime(helper_app: Path, native_producer: Path, native_sha256:
         if selected is not None:
             receipt['first_io_source_stage'] = selected.identity
             receipt['module_sha256'] = module_hashes
+        if continuous_runtime:
+            receipt['continuous_runtime_profile'] = {
+                'profile': 'continuous-v1',
+                'changed_modules': ['managed_operational_entrypoint.py'],
+                'entrypoint_sha256': continuous_entrypoint_sha256,
+                'source_stage_identity': selected.identity,
+            }
         _write_receipt(output_root, receipt)
         return receipt
     except BaseException as error:
@@ -459,15 +486,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--output-root', type=Path, required=True)
     parser.add_argument('--first-io-source-stage', type=Path,
                         help='authenticate and select the E119 qualified runtime modules')
+    parser.add_argument('--continuous-runtime', action='store_true',
+                        help='replace only the admitted 90-second entrypoint with the canonical runtime entrypoint')
     args = parser.parse_args(argv)
     try:
         if args.first_io_source_stage is None:
+            if args.continuous_runtime:
+                raise FrozenStageError('continuous_requires_first_io_stage')
             result = stage_frozen_runtime(args.helper_app, args.native_producer,
                                           args.native_sha256, args.output_root)
         else:
             result = stage_frozen_runtime(args.helper_app, args.native_producer,
                                           args.native_sha256, args.output_root,
-                                          first_io_source_stage=args.first_io_source_stage)
+                                          first_io_source_stage=args.first_io_source_stage,
+                                          continuous_runtime=args.continuous_runtime)
     except (OSError, ValueError) as error:
         code = getattr(error, 'code', 'stage_failed')
         print(json.dumps({'state': 'REJECTED', 'code': code}, sort_keys=True), file=sys.stderr)

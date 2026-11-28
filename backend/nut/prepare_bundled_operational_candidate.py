@@ -267,6 +267,7 @@ def _read_helper(root: Path, normalizer: ModuleType, common: ModuleType, deadlin
 
 def _prepare(contents: Path, swift_output: Path, expected_native_sha256: str,
              *, backend_source: Path | None = None, expected_module_sha256: dict[str, str] | None = None,
+             module_sources: dict[str, Path] | None = None,
              frozen: bool = False) -> dict[str, Any]:
     started = time.monotonic()
     deadline = started + _MAX_SECONDS
@@ -296,6 +297,12 @@ def _prepare(contents: Path, swift_output: Path, expected_native_sha256: str,
     checkout_root = _HERE.parents[1].resolve(strict=True)
     _need(all(swift_resolved != source and source not in swift_resolved.parents
               for source in (modules_root, _HERE.resolve(strict=True), checkout_root)), 'pin_source_overlap')
+    if module_sources is not None:
+        _need(type(module_sources) is dict and set(module_sources) == set(consumer.MODULES),
+              'module_sources')
+        _need(all(isinstance(path, Path) and path.is_absolute() and path.resolve(strict=True) == path
+                  and swift_resolved != path and path not in swift_resolved.parents
+                  for path in module_sources.values()), 'module_sources')
     for parent in (contents / name for name in (('Resources', 'MacOS', 'Helpers') if frozen else ('Resources', 'MacOS'))):
         try:
             _need(stat.S_ISDIR(parent.lstat().st_mode), 'contents_layout')
@@ -320,7 +327,8 @@ def _prepare(contents: Path, swift_output: Path, expected_native_sha256: str,
     module_raw: dict[str, bytes] = {}
     module_identities: dict[str, tuple] = {}
     for name in sorted(consumer.MODULES):
-        raw, identity = _read_regular(modules_root / name, _MAX_MODULE, 'module_source')
+        source = module_sources[name] if module_sources is not None else modules_root / name
+        raw, identity = _read_regular(source, _MAX_MODULE, 'module_source')
         module_raw[name], module_identities[name] = raw, identity
     if expected_module_sha256 is not None:
         _need(type(expected_module_sha256) is dict and set(expected_module_sha256) == set(module_raw)
@@ -392,7 +400,8 @@ def _prepare(contents: Path, swift_output: Path, expected_native_sha256: str,
     current_native, current_native_id = _read_regular(native_path, 2 * 1024 * 1024, 'native_changed')
     _need(current_native_id == native_identity and _sha(current_native) == native_hash, 'native_changed')
     for name, expected in module_raw.items():
-        current, identity = _read_regular(modules_root / name, _MAX_MODULE, 'module_changed')
+        source = module_sources[name] if module_sources is not None else modules_root / name
+        current, identity = _read_regular(source, _MAX_MODULE, 'module_changed')
         _need(current == expected and identity == module_identities[name], 'module_changed')
     contents_fd = backend_parent_fd = backend_fd = None
     try:
@@ -456,10 +465,12 @@ def _prepare(contents: Path, swift_output: Path, expected_native_sha256: str,
 def prepare_candidate(contents: Path, swift_output: Path, expected_native_sha256: str,
                       *, backend_source: Path | None = None,
                       expected_module_sha256: dict[str, str] | None = None,
+                      module_sources: dict[str, Path] | None = None,
                       frozen: bool = False) -> dict[str, Any]:
     """Add backend/control files to a new Contents staging tree and emit a Swift pin."""
     return _prepare(Path(contents), Path(swift_output), expected_native_sha256,
                     backend_source=backend_source, expected_module_sha256=expected_module_sha256,
+                    module_sources=module_sources,
                     frozen=frozen)
 
 

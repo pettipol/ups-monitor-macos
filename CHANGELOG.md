@@ -1,6 +1,18 @@
 # Changelog
 
-## Unreleased
+## [0.1.0-preview.2] - Source preview
+
+- Added an opt-in continuous build profile alongside the 90-second diagnostic
+  first-IO runtime. A signed synthetic twin delivered 21 fixture samples in
+  100 seconds, stopped cleanly and published a stopped snapshot. A separate
+  run quit during acquisition. The medium-widget image was rendered offscreen.
+- H15 verified eight fresh APC SMC1500I samples in 35 seconds and a normal
+  reader exit after Stop in Terminal on E117. H16 had not run at the time these
+  notes were prepared. Sustained operation on real hardware and desktop-widget
+  behavior on the candidate remain open.
+- This entry describes the source candidate. A public binary requires an
+  artifact-specific redistribution review, distribution signing, notarization
+  and a verified installation on an independent compatible Mac.
 
 - Added a sixth, offline NUT ownership-retention candidate with exact source
   hashes and an extract-only integration fixture. Pending transfers retain

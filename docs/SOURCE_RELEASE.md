@@ -1,7 +1,7 @@
 # Source-Only Preview Archive
 
-This procedure describes the source distribution workflow for
-`0.1.0-preview.1`. Publication status, the exact commit, checksums and completed
+This procedure describes the source distribution workflow. Publication status,
+the exact commit, checksums and completed
 checks belong to the [release page](https://github.com/pettipol/ups-monitor-macos/releases),
 not this procedure. The coordinating maintainer chooses and records the reviewed full
 commit and creates any tag or release only after the relevant acceptance
@@ -52,14 +52,15 @@ set -euo pipefail
 
 FULL_COMMIT='<reviewed-full-commit-hash>'
 OUTPUT_DIR='<new-empty-output-directory-outside-repository>'
-ARCHIVE='ups-monitor-macos-0.1.0-preview.1-source.tar.gz'
 
 test "$(git rev-parse --verify "$FULL_COMMIT^{commit}")" = "$FULL_COMMIT"
+RELEASE_VERSION="$(git show "$FULL_COMMIT:VERSION")"
+ARCHIVE="ups-monitor-macos-$RELEASE_VERSION-source.tar.gz"
 test ! -e "$OUTPUT_DIR"
 mkdir -m 700 "$OUTPUT_DIR"
 
 git -c tar.umask=0022 archive --format=tar \
-  --prefix='ups-monitor-macos-0.1.0-preview.1/' \
+  --prefix="ups-monitor-macos-$RELEASE_VERSION/" \
   "$FULL_COMMIT" | gzip -n > "$OUTPUT_DIR/$ARCHIVE"
 
 (cd "$OUTPUT_DIR" && shasum -a 256 "$ARCHIVE" > "$ARCHIVE.sha256")
@@ -88,8 +89,10 @@ not extract over an existing directory.
 set -euo pipefail
 
 cd '<output-directory>'
-shasum -a 256 -c ups-monitor-macos-0.1.0-preview.1-source.tar.gz.sha256
-tar -tzf ups-monitor-macos-0.1.0-preview.1-source.tar.gz
+RELEASE_VERSION='<exact-version-from-the-release-page>'
+ARCHIVE="ups-monitor-macos-$RELEASE_VERSION-source.tar.gz"
+shasum -a 256 -c "$ARCHIVE.sha256"
+tar -tzf "$ARCHIVE"
 ```
 
 Confirm that every member is under the expected versioned prefix and that the
@@ -99,12 +102,14 @@ and run the repository's documented validation from its root:
 ```bash
 set -euo pipefail
 
+RELEASE_VERSION='<exact-version-from-the-release-page>'
+ARCHIVE="ups-monitor-macos-$RELEASE_VERSION-source.tar.gz"
 EXTRACT_PARENT='<new-empty-extraction-parent>'
 test ! -e "$EXTRACT_PARENT"
 mkdir -m 700 "$EXTRACT_PARENT"
-tar -xzf '<output-directory>/ups-monitor-macos-0.1.0-preview.1-source.tar.gz' \
+tar -xzf "<output-directory>/$ARCHIVE" \
   -C "$EXTRACT_PARENT"
-cd "$EXTRACT_PARENT/ups-monitor-macos-0.1.0-preview.1"
+cd "$EXTRACT_PARENT/ups-monitor-macos-$RELEASE_VERSION"
 bash scripts/check.sh
 ```
 

@@ -30,9 +30,20 @@ recipe. Set `FIRST_IO_SOURCE_STAGE` to its canonical absolute root containing
 and the frozen stager below. Both tools authenticate the complete stage bytes;
 the source receipt alone is insufficient. The native build still configures
 and builds its own seven generated inputs, then applies only the three admitted
-source replacements before the pinned link audit. The runtime selection includes
-the existing 90-second cancellation request; it does not guarantee a kernel
-deadline or establish hardware compatibility.
+source replacements before the pinned link audit. The default first-IO runtime
+requests cancellation after 90 seconds. For the continuous candidate, also
+set `FIRST_IO_RUNTIME=continuous`. Step 3 then uses the canonical operational
+entrypoint and retains the other eight first-IO modules. Both runtimes retain
+the startup and sample-progress checks. The app opens a managed session only
+after explicit Start in its managed launch mode.
+
+A normal Finder launch uses Apple power sources. For a supervised trial, open
+the exact signed app with the single argument `--managed-frozen-operational-session`.
+The details window and menu show **Start operational session** when the real
+candidate is idle. The synthetic companion shows **Start synthetic frozen
+operational session**. Stop closes the current session. Each app process admits
+one Start. For another session, quit normally and reopen the app. The continuous
+profile relies on an external observation window for a timed acceptance trial.
 
 Export a new reviewed HIDAPI 0.16 developer kit containing the updated builder,
 stage validator and profile files. The builder must match its own copy in the
@@ -187,6 +198,14 @@ modules nor the historical build profiles.
    if test "${NATIVE_PROFILE:-hidapi-0.15}" = first-io-v1; then
      : "${FIRST_IO_SOURCE_STAGE:?set the admitted first-IO source stage}"
      set -- --first-io-source-stage "$FIRST_IO_SOURCE_STAGE"
+     case "${FIRST_IO_RUNTIME:-diagnostic}" in
+       diagnostic) ;;
+       continuous) set -- "$@" --continuous-runtime ;;
+       *) exit 1 ;;
+     esac
+   elif test -n "${FIRST_IO_RUNTIME:-}"; then
+     echo "FIRST_IO_RUNTIME requires NATIVE_PROFILE=first-io-v1" >&2
+     exit 1
    fi
    "$HOST_PYTHON" -I -S -B \
      "$CHECKOUT_ROOT/backend/nut/stage_frozen_operational_runtime.py" \
@@ -210,17 +229,26 @@ modules nor the historical build profiles.
    if test "${NATIVE_PROFILE:-hidapi-0.15}" = first-io-v1; then
      "$HOST_PYTHON" -I -S -B - "$CHECKOUT_ROOT" "$FIRST_IO_SOURCE_STAGE" \
        "$FRESH_NATIVE_ROOT" "$NATIVE_RECEIPT_SHA256" "$CANDIDATE_ROOT" \
-       "$NATIVE_SHA256" "$MANIFEST_SHA256" <<'PYTHON'
+       "$NATIVE_SHA256" "$MANIFEST_SHA256" "${FIRST_IO_RUNTIME:-diagnostic}" <<'PYTHON'
    import hashlib, importlib.util, json, os, re, stat, sys
    from pathlib import Path
 
-   checkout, source, native, expected, candidate, signed_pin, manifest_pin = sys.argv[1:]
+   checkout, source, native, expected, candidate, signed_pin, manifest_pin, runtime = sys.argv[1:]
    path = Path(checkout) / 'backend/nut/first_io_source_stage.py'
    spec = importlib.util.spec_from_file_location('first_io_pairing_gate', path)
    validator = importlib.util.module_from_spec(spec)
    sys.modules[spec.name] = validator
    spec.loader.exec_module(validator)
    selected = validator.validate_source_stage(Path(source), path.parent)
+   expected_modules = dict(selected.runtime_map)
+   if runtime == 'continuous':
+       entry = 'managed_operational_entrypoint.py'
+       continuous_pin = 'd89e56de325acd325f29a12596c50f4466e10521d6924e8bec868a1204f07ac3'
+       if hashlib.sha256((path.parent / entry).read_bytes()).hexdigest() != continuous_pin:
+           raise SystemExit('Continuous entrypoint mismatch')
+       expected_modules[entry] = continuous_pin
+   elif runtime != 'diagnostic':
+       raise SystemExit('Unknown first-IO runtime')
 
    def control(path, pin=None):
        if pin is not None and re.fullmatch(r'[0-9a-f]{64}', pin) is None:
@@ -245,10 +273,10 @@ modules nor the historical build profiles.
            or built.get('source_checkpoints', {}).get('post_first_io') != selected.native_map
            or staged.get('state') != 'STAGED_FROZEN_NOT_EXECUTED'
            or staged.get('first_io_source_stage') != selected.identity
-           or staged.get('module_sha256') != selected.runtime_map
+           or staged.get('module_sha256') != expected_modules
            or staged.get('manifest_sha256') != manifest_pin
            or staged.get('native_sha256') != signed_pin
-           or manifest.get('backend', {}).get('module_sha256') != selected.runtime_map
+           or manifest.get('backend', {}).get('module_sha256') != expected_modules
            or manifest.get('native', {}).get('sha256') != signed_pin):
        raise SystemExit('Native/runtime profile pairing mismatch')
    print('FIRST_IO_PAIRING_PASS')

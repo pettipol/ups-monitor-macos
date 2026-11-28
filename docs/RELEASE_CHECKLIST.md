@@ -11,19 +11,30 @@ Their presence does not automatically clear any gate below.
 ## Foundation
 
 The [E89 local candidate check](LOCAL_VALIDATION_2026-11-19.md) verifies the
-updated HIDAPI 0.16 package and its source reconstruction. The separate H14
-controller simulation completed with normal Stop and cleanup; the real E89
-reader has not been run. These results do not clear the hardware, widget,
-continuity or distribution gates. The earlier observations below retain their
-original candidate scope.
+updated HIDAPI 0.16 package and its source reconstruction. The later H15
+terminal trial on candidate E117 and an SMC1500I observed eight fresh samples
+over 35 seconds. After a Stop request while active, the reader exited with code
+0 and released its resources. Synthetic app lifecycle evidence and an offscreen
+widget render are now recorded below; hardware continuity, an identified
+installed desktop widget and installation of the distribution candidate remain
+separate checks.
+
+On 2026-11-28, a signed synthetic twin app run showed 21 fixture samples during
+100 seconds, a completed Stop and `stopped` shared state. A separate second
+startup quit normally during acquisition. The app window is synthetic evidence;
+the accompanying medium widget is an offscreen render from stopped shared data.
+The desktop extension was not identified during this run, so installed-widget
+behavior remains unverified. These checks do not extend H15's separate
+bounded hardware result or qualify a real UPS. See the [visual record](SCREENSHOTS.md)
+and [compatibility table](COMPATIBILITY.md).
 
 The local E74 package built and signed the app and widget using the native
 reader built in E73. Its archive and four component signatures were checked
 on the development Mac. H12 opened the separate E66 candidate and quit
 before acquisition started. The subsequent H13 terminal trial recorded eight
 fresh SMC1500I readings and a requested Stop. All owned processes closed, but
-the reader returned `guard_error`. A normal Stop still requires qualification. Desktop widget qualification
-also requires observing the system-hosted widget during capture and after Stop.
+the reader returned `guard_error`. H14 reproduced that outcome on E89. Desktop
+widget qualification requires observing the system-hosted widget during capture and after Stop.
 See [compatibility](COMPATIBILITY.md) and the [local build procedure](REAL_PREVIEW_PACKAGE.md).
 
 - [ ] Source-only clean checkout builds using the documented toolchain.

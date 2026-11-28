@@ -172,7 +172,9 @@ private struct MonitorWindow: View {
                     .font(.caption).foregroundStyle(.orange)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 18).padding(.vertical, 6)
-                Text("Stop monitoring here does not send UPS commands.")
+                Text(model.isManagedMode
+                     ? "Stop session asks the reader to finish and release its connection."
+                     : "Stop monitoring here does not send UPS commands.")
                     .font(.caption).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 18).padding(.bottom, 6)

@@ -23,7 +23,8 @@ expect_failure() {
 copy_fixture
 UPS_VERSION_CHECK_ROOT="$TEST_ROOT" bash "$SCRIPT_DIR/check-version.sh"
 
-plutil -replace UPSMonitorSemVer -string 0.1.0-preview.2 "$TEST_ROOT/App/Info.plist"
+version="$(cat "$TEST_ROOT/VERSION")"
+plutil -replace UPSMonitorSemVer -string "$version.drift" "$TEST_ROOT/App/Info.plist"
 expect_failure "app version drift"
 
 copy_fixture
@@ -35,7 +36,9 @@ plutil -replace CFBundleVersion -string 2 "$TEST_ROOT/Widget/Info.plist"
 expect_failure "bundle build drift"
 
 copy_fixture
-sed 's/0\.1\.0-preview\.1/0.1.0-preview.2/' "$TEST_ROOT/CHANGELOG.md" > "$TEST_ROOT/CHANGELOG.tmp"
+# Remove the candidate heading without changing older release entries.
+awk -v heading="## [$version] - Source preview" '$0 != heading' \
+    "$TEST_ROOT/CHANGELOG.md" > "$TEST_ROOT/CHANGELOG.tmp"
 mv "$TEST_ROOT/CHANGELOG.tmp" "$TEST_ROOT/CHANGELOG.md"
 expect_failure "changelog heading drift"
 

@@ -44,3 +44,32 @@ Confirm the load list contains only `/usr/lib/libSystem.B.dylib`. Record the
 new output hash, compiler version and resolved SDK version; a previous fixture
 binary's hash does not establish the hash of a new build. For the surrounding frozen helper
 inputs and staging procedure, see [Frozen build recipe](FROZEN_BUILD_RECIPE.md).
+
+## Periodic fixture for a continuity trial
+
+The periodic fixture emits one synthetic sample every five seconds. For a
+longer trial, apply the two-line [duration and output patch](../backend/nut/fixtures/synthetic_operational_hour.patch)
+to a private copy of `synthetic_operational_periodic.c`. It sets a 65-minute
+alarm and a 4 MiB total output limit. The fixture still emits the same three
+reported fields and exits normally on a requested Stop.
+
+```sh
+cp backend/nut/fixtures/synthetic_operational_periodic.c "$OUT_ROOT/"
+patch -d "$OUT_ROOT" -F 0 -p1 < backend/nut/fixtures/synthetic_operational_hour.patch
+```
+
+Use that patched copy as the input to the compile command above. Retain the
+normal Mach-O UUID, sign and inspect the resulting executable, and bind its
+own digest in the synthetic bundle. Select the continuous runtime in the
+[packaging procedure](REAL_PREVIEW_PACKAGE.md). An extended alarm in the
+fixture alone cannot change the session policy in the app.
+
+The local November 28, 2026 synthetic package keeps the source baseline hash
+in its embedded notice. The adjacent `SYNTHETIC_PROVENANCE.md` lists that
+baseline, the duration patch, the exact C input compiled and the signed
+fixture binary. The modified C input has SHA-256
+`4e86ef0fa711418b70b6d0ee70cf96baf3616a7e0513cb95039ea801c6fda4b8`.
+The native producer in this package uses the project’s MIT license. The
+notices for the real NUT/HIDAPI reader were retained from the packaging
+template. The first-I/O profile notice also identifies two Python modules
+shared by the real and synthetic packages.

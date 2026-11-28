@@ -1,0 +1,8 @@
+--- a/synthetic_operational_periodic.c
++++ b/synthetic_operational_periodic.c
+@@ -22,1 +22,1 @@
+-#define MAX_TOTAL_OUTPUT_BYTES 65536U
++#define MAX_TOTAL_OUTPUT_BYTES (4U * 1024U * 1024U)
+@@ -111,1 +111,1 @@
+-    alarm(60);
++    alarm(3900);

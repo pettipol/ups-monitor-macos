@@ -29,7 +29,11 @@ class PackageRecipeTests(unittest.TestCase):
         # its own full-map tests; these tests isolate the published recipe.
         self.identity = {'profile': 'first-io-v1', 'source_receipt_sha256': '1' * 64}
         self.native_map = {'drivers/fake.c': '2' * 64}
-        self.runtime_map = {f'fixture_{n}.py': f'{n:064x}' for n in range(9)}
+        self.runtime_map = {f'fixture_{n}.py': f'{n:064x}' for n in range(8)}
+        self.entry = 'managed_operational_entrypoint.py'
+        self.runtime_map[self.entry] = '8' * 64
+        self.canonical = backend / self.entry
+        self.canonical.write_bytes(Path(__file__).with_name(self.entry).read_bytes())
         values = {'identity': self.identity, 'native_map': self.native_map,
                   'runtime_map': self.runtime_map}
         (backend / 'fixture.json').write_text(json.dumps(values))
@@ -91,10 +95,24 @@ class PackageRecipeTests(unittest.TestCase):
         return self.execute('first_io_package_gate', [self.native, recorded if pin is None else pin,
                             profile, self.stage, self.checkout])
 
-    def pairing_gate(self, pin=None) -> str:
+    def pairing_gate(self, pin=None, runtime='diagnostic') -> str:
         recorded, manifest = self.write_controls()
         return self.execute('first_io_pairing_gate', [self.checkout, self.stage, self.native,
-                            recorded if pin is None else pin, self.candidate, self.signed_pin, manifest])
+                            recorded if pin is None else pin, self.candidate, self.signed_pin, manifest, runtime])
+
+    def test_continuous_and_diagnostic_runtime_maps_are_distinct(self) -> None:
+        with self.assertRaisesRegex(SystemExit, 'pairing mismatch'):
+            self.pairing_gate(runtime='continuous')
+        pin = hashlib.sha256(self.canonical.read_bytes()).hexdigest()
+        self.staged['module_sha256'][self.entry] = pin
+        self.manifest['backend']['module_sha256'][self.entry] = pin
+        self.staged.pop('manifest_sha256', None)
+        self.assertEqual(self.pairing_gate(runtime='continuous'), 'FIRST_IO_PAIRING_PASS')
+        with self.assertRaisesRegex(SystemExit, 'pairing mismatch'):
+            self.pairing_gate()
+        self.canonical.write_bytes(b'unexpected entrypoint')
+        with self.assertRaisesRegex(SystemExit, 'entrypoint mismatch'):
+            self.pairing_gate(runtime='continuous')
 
     def test_native_and_pairing_positive(self) -> None:
         self.assertEqual(self.native_gate(), '4' * 64)

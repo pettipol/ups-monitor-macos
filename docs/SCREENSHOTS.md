@@ -137,6 +137,25 @@ exported. It does not show updates while acquisition is running, real UPS
 readings, long-term freshness, VoiceOver or daily use. See [widget signing and
 limits](WIDGET_SIGNING.md) and the [release checklist](RELEASE_CHECKLIST.md).
 
+## Continuous Synthetic Twin App and Widget (2026-11-28)
+
+![Native app window showing charge and estimated runtime from the synthetic reader](images/continuous-synthetic-app.png)
+
+Pressing Start in the signed app launched the synthetic reader, which supplied
+21 samples over 100 seconds. Pressing Stop ended collection and published the
+`stopped` state to the widget’s shared file. A second run confirmed normal Quit
+while acquisition was active. All readings visible in the app window come from
+the fixture.
+
+![Offscreen medium widget rendered from shared stopped synthetic data](images/continuous-synthetic-widget-stopped.png)
+
+The project’s medium widget view rendered the exact shared file that the app
+wrote after Stop. This offscreen image shows how the view retains the last
+sample and marks it stale. Desktop refresh for this build still needs direct
+observation. The system-hosted E70 observation above refers to an earlier
+session. See [compatibility and qualification](COMPATIBILITY.md)
+and the [release checklist](RELEASE_CHECKLIST.md).
+
 ## App Interaction Checks: Partial
 
 ### Synthetic Preview (2026-10-11)
