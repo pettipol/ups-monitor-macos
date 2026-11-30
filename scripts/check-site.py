@@ -9,6 +9,15 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 PROJECT = "/pettipol/ups-monitor-macos/"
+PUBLIC_DOWNLOADS = {
+    "releases/download/v0.1.0-preview.4/": {
+        "UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg",
+    },
+    "releases/download/v0.1.0-preview.5/": {
+        "ups-monitor-macos-0.1.0-preview.5-source.tar.gz",
+        "ups-monitor-macos-0.1.0-preview.5-source.tar.gz.sha256",
+    },
+}
 
 
 class Page(HTMLParser):
@@ -46,6 +55,7 @@ def main():
         pages[path] = page
     for path, page in pages.items():
         linked_pages = set()
+        asset_counts = {name: 0 for names in PUBLIC_DOWNLOADS.values() for name in names}
         for ref in page.references:
             url = urlsplit(ref)
             if url.scheme or url.netloc:
@@ -57,6 +67,11 @@ def main():
                     if route.startswith(("releases/tag/", "releases/download/")):
                         tag = route.split("/")[2]
                         assert re.fullmatch(r"v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", tag), ref
+                    for prefix, names in PUBLIC_DOWNLOADS.items():
+                        if route.startswith(prefix):
+                            filename = route.removeprefix(prefix)
+                            assert filename in names, f"unexpected public release asset: {ref}"
+                            asset_counts[filename] += 1
                 continue
             target = (path.parent / unquote(url.path)).resolve() if url.path else path
             assert target.is_relative_to(SITE), ref
@@ -66,6 +81,7 @@ def main():
             if target in pages:
                 linked_pages.add(target)
                 assert not url.fragment or unquote(url.fragment) in pages[target].ids, ref
+        assert all(count == 1 for count in asset_counts.values()), f"{path.name}: expected each public asset link once"
         assert set(pages) - {path} <= linked_pages, "missing language switch"
     print("Both languages, project links, assets and navigation verified.")
 

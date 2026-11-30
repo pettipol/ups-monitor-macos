@@ -38,22 +38,12 @@
               mancanti.
             </p>
             <div class="actions">
-              <a
-                class="button"
-                href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz"
-                >Scarica i sorgenti preview.5</a
-              ><a
-                class="button secondary"
-                href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.5"
-                >Note e checksum</a
-              ><a
-                href="https://github.com/pettipol/ups-monitor-macos/blob/main/docs/MANUALE_UTENTE.md"
-                >Leggi il manuale</a
-              >
+              <a class="button" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.4/UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg">Scarica l’app preview.4</a>
+              <a class="button secondary" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz">Scarica i sorgenti preview.5</a>
+              <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.4">Note e SHA-256 dell’app</a>
             </div>
             <p class="fine">
-              La preview.5 build 4 contiene solo i sorgenti. Non c’è un’app o una DMG pubblica;
-              l’archivio non include un’app compilata né il runtime del lettore gestito.
+              La preview.4 è l’app notarizzata per Apple silicon. I sorgenti della preview.5 aggiungono l’apertura dei Dettagli dal widget e rendono più chiare le letture di macOS.
             </p>
           </div>
           <figure>
@@ -129,9 +119,10 @@
               quando invecchiano; WidgetKit decide quando aggiornare la scrivania.
             </p>
             <p>
-              La preview.5 build 4 collega entrambi i formati ai Dettagli. Nell’app installata è stato
-              verificato che l’apertura dell’URL porta in primo piano la finestra esistente; non è
-              stato dimostrato un normale clic su un widget desktop non coperto. Se macOS riporta solo
+              La preview.5 aggiunge il collegamento dai due formati del widget ai Dettagli; la preview.4
+              non lo include. Nella build locale di sviluppo è stato verificato che l’apertura dell’URL
+              porta in primo piano la finestra esistente. Non è stato dimostrato un normale clic su un
+              widget desktop non coperto. Se macOS riporta solo
               la carica, il widget indica dove avviare il lettore Managed.
             </p>
             <div class="sizes">
@@ -199,9 +190,7 @@
           <details>
             <summary>Posso scaricare un’app?</summary>
             <p>
-              La preview.5 offre solo archivio sorgente e checksum. Non c’è un’app o una DMG pubblica
-              da installare. L’archivio contiene sorgenti per sviluppatori, non un’app compilata né il
-              runtime del lettore gestito. Consulta la
+              La preview.4 offre una DMG notarizzata arm64. La preview.5 è una release pubblica dei sorgenti, non un’app compilata; i miglioramenti del widget sono nella build locale di sviluppo. Consulta la
               <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.5"
                 >pagina della versione</a
               > e il manuale per i dettagli su compilazione e configurazione.
@@ -210,8 +199,7 @@
           <details>
             <summary>Quali Mac e UPS sono compatibili?</summary>
             <p>
-              Il target di distribuzione dichiarato è macOS 14 o successivo. Il lettore locale gestito
-              avanzato richiede Apple Silicon e macOS 27 o successivo. Il percorso Apple espone solo
+              L’interfaccia dichiara macOS 14 o successivo; il lettore gestito incluso richiede Apple Silicon e macOS 27 o successivo. Intel non è qualificato. Il percorso Apple espone solo
               quanto riportato da macOS. Il client NUT configurato è un percorso distinto; le prove
               sintetiche NUT non dimostrano compatibilità con server reali o UPS. Consulta il
               <a href="https://github.com/pettipol/ups-monitor-macos/blob/main/docs/COMPATIBILITY.md"
@@ -223,9 +211,9 @@
           <details>
             <summary>Può controllare o spegnere l’UPS?</summary>
             <p>
-              No. Il monitoraggio è in sola lettura. Non ci sono comandi di spegnimento, autotest,
-              calibrazione, buzzer o configurazione. Gli avvisi facoltativi di sessione non proteggono
-              mediante spegnimento. Mantieni le protezioni di alimentazione già configurate.
+              No. L’app non invia comandi elettrici, di spegnimento o di arresto. Il percorso NUT
+              facoltativo invia richieste di protocollo solo al server configurato dall’utente. Gli
+              avvisi non proteggono mediante spegnimento; mantieni le protezioni esistenti.
             </p>
           </details>
           <details>

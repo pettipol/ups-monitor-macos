@@ -99,9 +99,9 @@ See [compatibility](COMPATIBILITY.md) and the [local build procedure](REAL_PREVI
 - [ ] English README, Italian guide, contribution and security policies are present.
 - [ ] Compatibility table distinguishes tested, experimental, unsupported and unknown cases.
 - [ ] Public repository and release links exist and match tested revisions.
-- [ ] Downloaded release artifact matches the recorded checksum and launches as documented.
-- [ ] Verify the download checksum, then install and open the intended artifact on an independent compatible Mac.
-- [ ] Signature/notarization status is explicit; users are not told to disable Gatekeeper.
+- [x] Preview.4 public DMG download matches the checksum recorded for the tested artifact. [Download and checksum](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.4).
+- [x] The same DMG was installed with Finder and opened on an independent compatible Mac. One window exposed Backend and Refresh. The widget registered and the app quit normally. [Recipient run](https://github.com/pettipol/ups-monitor-macos/actions/runs/46540160098).
+- [x] Preview.4 Developer ID signatures, its stapled image ticket and the normal Gatekeeper assessments passed. [Distribution record](DISTRIBUTION_READINESS.md#public-binary-for-preview4).
 
 A source preview can be useful before every gate passes, but it must not be
 presented as the completed advanced monitor for a target UPS.
