@@ -45,20 +45,47 @@ func canonicalText(_ text: String) -> String {
         .replacingOccurrences(of: "”", with: "\"")
         .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
 }
+// English native strings: CoreServicesUIAgent.app/Contents/Resources/Quarantine.loctable.
+// These accessories are classified only and are never pressed.
+let informationalButtons: Set<String> = ["Show Disk Image", "Show in Finder", "Show Source", "Show Application", "Show Web Page", "Help"]
+let notarizedDetail = "Apple checked it for malicious software and none was detected."
+func ordinaryHeadlinePresent(labels: [String], names: Set<String>) -> Bool {
+    let message = canonicalText(labels.joined(separator: " "))
+    return names.contains { name in
+        ["an app", "an application"].contains { kind in
+            [" downloaded", " that was downloaded"].contains { variant in
+                message.range(of: "\"\(name)\" is \(kind)\(variant) from the Internet. Are you sure you want to open it?", options: .caseInsensitive) != nil
+            }
+        }
+    }
+}
+func chromeButton(subrole: String?, label: String) -> Bool {
+    let labels: [String: Set<String>] = ["AXCloseButton": ["", "close", "close button"],
+        "AXMinimizeButton": ["", "minimize", "minimize button"], "AXZoomButton": ["", "zoom", "zoom button"],
+        "AXFullScreenButton": ["", "full screen", "enter full screen", "exit full screen"]]
+    return labels[subrole ?? ""]?.contains(label.lowercased()) == true
+}
+func safeButtonDiagnostic(_ buttons: [String]) -> String {
+    let allowed = informationalButtons.union(["Open", "Cancel", "Move to Trash", "Open Anyway", "Allow", "Don't Allow", "Deny", "OK"])
+    let counts = Dictionary(buttons.map { (allowed.contains($0) ? $0 : ($0.isEmpty ? "empty" : "unknown"), 1) }, uniquingKeysWith: +)
+    return counts.keys.sorted().map { "\($0)=\(counts[$0]!)" }.joined(separator: ",")
+}
 func firstOpenDecision(labels: [String], buttons: [String], complete: Bool,
-                       names: Set<String>) -> FirstOpenDecision {
+                       names: Set<String>, verifiedNotarizedDownload: Bool = false) -> FirstOpenDecision {
     guard complete else { return .incompleteTree }
-    guard buttons.count == 2, Set(buttons) == ["Cancel", "Open"] else { return .unexpectedButtons }
+    guard buttons.filter({ $0 == "Open" }).count == 1, buttons.filter({ $0 == "Cancel" }).count == 1,
+          Set(buttons).count == buttons.count,
+          Set(buttons).subtracting(["Open", "Cancel"]).isSubset(of: informationalButtons) else { return .unexpectedButtons }
     let message = canonicalText(labels.joined(separator: " "))
     let lower = message.lowercased()
     let forbidden = ["cannot", "can't", "malware", "damaged", "unidentified developer", "open anyway",
-                     "permission", "password", "privacy", "will harm"]
-    guard !forbidden.contains(where: { lower.contains($0) }), names.contains(where: { name in
-        ["an app", "an application"].contains(where: { kind in
-            message.range(of: "\"\(name)\" is \(kind) downloaded from the Internet. Are you sure you want to open it?",
-                          options: .caseInsensitive) != nil
-        })
-    }) else { return .unexpectedMessage }
+                     "permission", "password", "privacy", "will harm", "administrator", "app group", "access data", "override", "not verified",
+                     "not able to verify", "could not verify", "malicious software was detected", "malicious software detected",
+                     "app management", "full disk access", "allow access", "wants to access", "would like to access", "authentication"]
+    guard !forbidden.contains(where: { lower.contains($0) }), ordinaryHeadlinePresent(labels: labels, names: names) else { return .unexpectedMessage }
+    if buttons.count > 2 {
+        guard verifiedNotarizedDownload, message.contains(notarizedDetail) else { return .unexpectedMessage }
+    }
     return .eligible
 }
 func automaticConfirmationAllowed(environment: [String: String], runID: String,
@@ -179,6 +206,34 @@ func runPolicyTests() {
     precondition(!automaticConfirmationAllowed(environment: [:], runID: "123", baselineWindowCount: 0, candidates: 1))
     print("PASS: 15 synthetic first-open policy checks; no UI or app launch performed.")
 }
+func runAccessoryPolicyTests() {
+    let names: Set<String> = ["Synthetic App"]
+    let headline = "“Synthetic App” is an app that was downloaded from the Internet. Are you sure you want to open it?"
+    let labels = [headline, notarizedDetail]
+    func decide(_ texts: [String] = [], _ buttons: [String] = ["Cancel", "Open"], verified: Bool = false) -> FirstOpenDecision {
+        firstOpenDecision(labels: texts.isEmpty ? labels : texts, buttons: buttons, complete: true, names: names, verifiedNotarizedDownload: verified)
+    }
+    precondition(decide() == .eligible)
+    for extra in informationalButtons {
+        precondition(decide([], ["Cancel", "Open", extra]) == .unexpectedMessage, "accessories must be disabled by default")
+        precondition(decide([], ["Cancel", "Open", extra], verified: true) == .eligible)
+    }
+    precondition(decide([headline], ["Cancel", "Open", "Help"], verified: true) == .unexpectedMessage)
+    precondition(decide([], ["Cancel", "Open", "Open"], verified: true) == .unexpectedButtons)
+    precondition(decide([], ["Cancel", "Open", "Help", "Help"], verified: true) == .unexpectedButtons)
+    for extra in ["Open Anyway", "Move to Trash", "Allow", "OK", "", "Unknown"] {
+        precondition(decide([], ["Cancel", "Open", extra], verified: true) == .unexpectedButtons)
+    }
+    for adverse in ["Privacy permission", "Administrator password", "App group access data", "Malware detected", "Override security"] {
+        precondition(decide(labels + [adverse], verified: true) == .unexpectedMessage)
+    }
+    precondition(decide([headline.replacingOccurrences(of: "Synthetic App", with: "Other App"), notarizedDetail], verified: true) == .unexpectedMessage)
+    precondition(chromeButton(subrole: "AXCloseButton", label: "close"))
+    precondition(!chromeButton(subrole: "AXCloseButton", label: "Allow"))
+    precondition(!chromeButton(subrole: "AXUnknownButton", label: ""))
+    precondition(safeButtonDiagnostic(["Open", "sensitive text", ""]) == "Open=1,empty=1,unknown=1")
+    print("PASS: 32 synthetic native-dialog accessory, chrome, adverse-prompt and redaction checks.")
+}
 if CommandLine.arguments == [CommandLine.arguments[0], "--self-test"] {
     precondition(canonicalAppleIdentifier("com.apple.CoreServices.UIAgent") == "com.apple.coreservices.uiagent")
     precondition(safeWindowClassification(labels: ["Synthetic app group access"], buttons: []) == "app-group-access")
@@ -191,6 +246,7 @@ if CommandLine.arguments == [CommandLine.arguments[0], "--self-test"] {
     precondition(readOnlyControlCategories(["Refresh secret unrelated sentence"]).isEmpty)
     print("PASS: 9 synthetic diagnostic redaction/classification checks; no UI or process inspection.")
     runPolicyTests()
+    runAccessoryPolicyTests()
     runLaunchReceiptTests()
     do { try runResourceTests() }
     catch { fputs("FAIL: could not complete disposable resource-identity fixtures.\n", stderr); exit(1) }
@@ -412,6 +468,8 @@ struct PromptWindow {
     let labels: [String]
     let buttons: [(String, AXUIElement)]
     let complete: Bool
+    let chromeButtonCount: Int
+    let helpSubroleCount: Int
 }
 struct PromptScan {
     var windows = [PromptWindow]()
@@ -453,6 +511,8 @@ func scanPromptWindows(until deadline: ContinuousClock.Instant, diagnosticOnly: 
             var labels = [String]()
             var buttons = [(String, AXUIElement)]()
             var complete = true
+            var chromeButtonCount = 0
+            var helpSubroleCount = 0
             while let (element, inheritedButton) = pending.popLast() {
                 if seen.contains(where: { CFEqual($0, element) }) { continue }
                 guard clock.now < deadline, seen.count < 160 else { complete = false; break }
@@ -464,12 +524,26 @@ func scanPromptWindows(until deadline: ContinuousClock.Instant, diagnosticOnly: 
                 }
                 let title = attribute(element, kAXTitleAttribute as CFString) as? String ?? ""
                 let role = attribute(element, kAXRoleAttribute as CFString) as? String
+                let subrole = attribute(element, kAXSubroleAttribute as CFString) as? String
+                if ["AXTextField", "AXTextArea", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXComboBox"].contains(role ?? "") {
+                    // Fail closed on forms or consent controls; never read secure/form values.
+                    buttons.append(("unsupported-interactive-control", element))
+                    continue
+                }
                 let value = attribute(element, kAXValueAttribute as CFString) as? String ?? ""
                 let description = attribute(element, kAXDescriptionAttribute as CFString) as? String ?? ""
                 var buttonIndex = inheritedButton
                 if role == "AXButton" {
+                    let label = title.isEmpty ? description : title
+                    if chromeButton(subrole: subrole, label: label) {
+                        chromeButtonCount += 1
+                        // Chrome contributes neither action candidates nor message labels.
+                        continue
+                    }
                     buttonIndex = buttons.count
-                    buttons.append((title.isEmpty ? description : title, element))
+                    if subrole == "AXHelpButton" { helpSubroleCount += 1 }
+                    let helpLabel = subrole == "AXHelpButton" && ["", "help", "help button"].contains(label.lowercased())
+                    buttons.append((helpLabel ? "Help" : label, element))
                 } else if let index = inheritedButton {
                     // Some AX trees put a button's label in a nested static text node.
                     if buttons[index].0.isEmpty {
@@ -483,7 +557,8 @@ func scanPromptWindows(until deadline: ContinuousClock.Instant, diagnosticOnly: 
                 pending.append(contentsOf: children.elements.reversed().map { ($0, buttonIndex) })
             }
             result.windows.append(PromptWindow(pid: service.processIdentifier, window: window,
-                                               labels: labels, buttons: buttons, complete: complete))
+                                               labels: labels, buttons: buttons, complete: complete,
+                                               chromeButtonCount: chromeButtonCount, helpSubroleCount: helpSubroleCount))
             if !complete { result.complete = false }
         }
     }
@@ -540,13 +615,18 @@ while (launched == nil || launchResult.snapshot() == nil) && clock.now < launchD
     if !confirmationAttempted {
         let scan = scanPromptWindows(until: min(launchDeadline, clock.now.advanced(by: .seconds(3))))
         let decisions = scan.windows.map {
-            firstOpenDecision(labels: $0.labels, buttons: $0.buttons.map { $0.0 }, complete: $0.complete, names: acceptedNames)
+            firstOpenDecision(labels: $0.labels, buttons: $0.buttons.map { $0.0 }, complete: $0.complete, names: acceptedNames, verifiedNotarizedDownload: true)
         }
         let eligible = scan.windows.indices.filter { decisions[$0] == .eligible }
         // Log only policy categories, counts and fixed Apple identifiers. Never AX text or paths.
-        let diagnostic = "owners=\(scan.owners.sorted().joined(separator: ",")), windows=\(scan.windows.count), complete=\(scan.complete), decisions=\(decisions.map { $0.rawValue }.joined(separator: ","))"
+        let facts = scan.windows.map { window in
+            "buttons={\(safeButtonDiagnostic(window.buttons.map { $0.0 }))}:chrome-count=\(window.chromeButtonCount):help-subrole-count=\(window.helpSubroleCount):ordinary-exact-name-headline=\(ordinaryHeadlinePresent(labels: window.labels, names: acceptedNames)):positive-apple-notarized-detail=\(canonicalText(window.labels.joined(separator: " ")).contains(notarizedDetail))"
+        }.joined(separator: ";")
+        let diagnostic = "owners=\(scan.owners.sorted().joined(separator: ",")), windows=\(scan.windows.count), complete=\(scan.complete), decisions=\(decisions.map { $0.rawValue }.joined(separator: ",")), facts=\(facts)"
         if diagnostic != lastDiagnostic { print("First-open observation: " + diagnostic); lastDiagnostic = diagnostic }
+        let confirmationTargets = NSRunningApplication.runningApplications(withBundleIdentifier: appID)
         if scan.complete, scan.windows.count == 1,
+           confirmationTargets.count == 1, let confirmationTarget = confirmationTargets.first, isExactInstalledApp(confirmationTarget),
            automaticConfirmationAllowed(environment: ProcessInfo.processInfo.environment, runID: runID,
                                         baselineWindowCount: baselineCount, candidates: eligible.count),
            let index = eligible.first {
@@ -554,9 +634,10 @@ while (launched == nil || launchResult.snapshot() == nil) && clock.now < launchD
             // Re-read the same window and button immediately before the single action.
             let fresh = scanPromptWindows(until: min(launchDeadline, clock.now.advanced(by: .seconds(3))))
             if fresh.complete, fresh.windows.count == 1, let current = fresh.windows.first,
+               isExactInstalledApp(confirmationTarget), !confirmationTarget.isTerminated,
                current.pid == candidate.pid, CFEqual(current.window, candidate.window),
                firstOpenDecision(labels: current.labels, buttons: current.buttons.map { $0.0 },
-                                 complete: current.complete, names: acceptedNames) == .eligible,
+                                 complete: current.complete, names: acceptedNames, verifiedNotarizedDownload: true) == .eligible,
                let sender = NSRunningApplication(processIdentifier: current.pid), trustedPromptOwner(sender),
                let open = current.buttons.first(where: { $0.0 == "Open" }),
                candidate.buttons.contains(where: { $0.0 == "Open" && CFEqual($0.1, open.1) }) {
