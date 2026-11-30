@@ -70,7 +70,8 @@ private struct WidgetEntryView: View {
     var body: some View {
         UPSWidgetView(payload: entry.payload, date: entry.date, isMedium: family == .systemMedium,
                       unavailableReason: entry.unavailableReason,
-                      isSyntheticFixture: WidgetGroupConfiguration.isSyntheticFixture())
+                      isSyntheticFixture: WidgetGroupConfiguration.isSyntheticFixture(),
+                      usesLiveRelativeAge: true)
             .containerBackground(for: .widget) { Color.primary.opacity(0.035) }
             .widgetURL(WidgetAppLink.detailsURL)
     }

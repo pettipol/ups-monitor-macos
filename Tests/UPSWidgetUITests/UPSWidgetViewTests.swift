@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import UPSModel
 import UPSWidgetData
 import XCTest
@@ -35,6 +36,7 @@ final class UPSWidgetViewTests: XCTestCase {
         XCTAssertEqual(UPSWidgetPresentation.stateLabel(payload: active, date: date), "Last capture")
         XCTAssertEqual(UPSWidgetPresentation.statusLine(payload: active, date: date), "Last read · On line at capture")
         XCTAssertEqual(UPSWidgetPresentation.ageLabel(zeroCharge, date: date.addingTimeInterval(45)), "45 sec ago")
+        XCTAssertEqual(UPSWidgetPresentation.ageLabel(zeroCharge, date: date.addingTimeInterval(120)), "2 min ago")
         XCTAssertTrue(UPSWidgetPresentation.isStale(payload: active, date: date.addingTimeInterval(45)))
         XCTAssertEqual(UPSWidgetPresentation.stateLabel(payload: active, date: date.addingTimeInterval(45)), "Stale capture")
     }
@@ -99,12 +101,42 @@ final class UPSWidgetViewTests: XCTestCase {
     }
 
     @MainActor
+    func testCaptureAgeUsesOriginalCaptureForLiveTextAndFixedDateForFixtures() throws {
+        let capturedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let snapshot = makeSnapshot(at: capturedAt)
+        let laterDate = capturedAt.addingTimeInterval(120)
+        let payload = WidgetSnapshot(publishedAt: capturedAt, acquisition: .active,
+                                     maximumAge: 30, snapshot: snapshot)
+        let liveView = UPSWidgetView(payload: payload, date: laterDate, isMedium: false,
+                                     usesLiveRelativeAge: true)
+        let fixedView = UPSWidgetView(payload: payload, date: laterDate, isMedium: false)
+
+        // The footer uses this same Text as its accessibility value.
+        XCTAssertEqual(liveView.captureAgeText(snapshot), Text(capturedAt, style: .relative))
+        XCTAssertNotEqual(liveView.captureAgeText(snapshot), Text(laterDate, style: .relative))
+        XCTAssertEqual(fixedView.captureAgeText(snapshot), Text(verbatim: "2 min ago"))
+        XCTAssertEqual(UPSWidgetPresentation.snapshot(payload), snapshot)
+        XCTAssertEqual(UPSWidgetPresentation.stateLabel(payload: payload, date: laterDate), "Stale capture")
+
+        let invalid = WidgetSnapshot(publishedAt: capturedAt, acquisition: .active,
+                                     maximumAge: 0, snapshot: snapshot)
+        // Invalid payloads take emptyContent, so no capture-age accessibility value is emitted.
+        XCTAssertNil(UPSWidgetPresentation.snapshot(invalid))
+        XCTAssertEqual(UPSWidgetPresentation.stateLabel(payload: invalid, date: laterDate),
+                       "Widget data unavailable")
+    }
+
+    @MainActor
     func testViewSupportsSmallMediumAndUnavailableEntries() {
         let date = Date(timeIntervalSinceReferenceDate: 800_000_000)
         let payload = WidgetSnapshot(publishedAt: date, acquisition: .active, maximumAge: 60,
                                      snapshot: makeSnapshot(at: date))
 
-        _ = UPSWidgetView(payload: payload, date: date, isMedium: false)
+        let deterministicView = UPSWidgetView(payload: payload, date: date, isMedium: false)
+        XCTAssertFalse(deterministicView.usesLiveRelativeAge)
+        let liveWidgetView = UPSWidgetView(payload: payload, date: date.addingTimeInterval(120),
+                                           isMedium: false, usesLiveRelativeAge: true)
+        XCTAssertTrue(liveWidgetView.usesLiveRelativeAge)
         _ = UPSWidgetView(payload: payload, date: date, isMedium: true)
         _ = UPSWidgetView(payload: nil, date: date, isMedium: false,
                           unavailableReason: "Widget not configured")

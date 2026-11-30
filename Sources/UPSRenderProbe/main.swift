@@ -67,7 +67,7 @@ private struct UPSRenderProbe {
                     "These canvases are chosen synthetic sizes, not claims about WidgetKit family dimensions.",
                     "This renders UPSWidgetView directly; it does not run WidgetKit, the provider, shared storage, or the extension container background.",
                     "ProgressView may appear as a renderer placeholder (including a yellow blocked bar); this is not evidence of a production view defect.",
-                    "Relative-date labels use the actual rendering clock and current locale/time zone; per-case timestamps are synthetic presentation inputs, not render times.",
+                    "Capture-age labels use each case's fixed presentation date and current locale/time zone; per-case timestamps are synthetic inputs.",
                     "The requested accessibility text-size environment may not be honored identically by ImageRenderer or macOS; paired images are a visual probe, not proof of accessibility-size behavior.",
                     "Pixels do not prove layout in the installed app, accessibility-tree behavior, or VoiceOver navigation.",
                 ]
