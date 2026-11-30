@@ -32,26 +32,50 @@ and a new outer build. The current reader build targets Apple silicon and
 macOS 27. [Apple Developer ID](https://developer.apple.com/developer-id/) ·
 [Apple notarization guide](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
 
-For a recipient-side check on the second Mac, first compare the release ZIP
-with its published digest, then extract it with Finder's Archive Utility:
+For a recipient-side check on the second Mac, first compare the signed,
+stapled UDZO disk image with its published digest. Validate the container
+signature, ticket and Gatekeeper open assessment before mounting it read-only.
+Then validate the app while mounted and again after copying it to
+`~/Applications` with a quarantine attribute:
 
 ```sh
-ZIP="/path/to/UPS-Monitor.zip"
+DMG="/path/to/UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg"
 EXPECTED_SHA256="<published-64-character-sha256>"
-printf '%s  %s\n' "$EXPECTED_SHA256" "$ZIP" | shasum -a 256 -c -
-bash scripts/verify-distribution-app.sh "/path/to/UPS Monitor.app"
+printf '%s  %s\n' "$EXPECTED_SHA256" "$DMG" | shasum -a 256 -c -
+codesign --verify --strict "$DMG"
+xcrun stapler validate "$DMG"
+spctl --assess --type open --context context:primary-signature "$DMG"
+MOUNT=$(mktemp -d "${TMPDIR:-/tmp}/ups-monitor-dmg.XXXXXX")
+trap 'hdiutil detach "$MOUNT" >/dev/null 2>&1; rmdir "$MOUNT"' EXIT
+hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$MOUNT" "$DMG"
+bash scripts/verify-distribution-app.sh --in-notarized-dmg \
+  "$MOUNT/UPS Monitor.app"
 ```
 
-The script accepts only the already extracted app. It performs deep strict
-signature verification and checks the four project code objects (app, widget,
-helper and reader) for a trusted Developer ID Application certificate, the
-hardened runtime and the same team identifier. Apple Development, ad-hoc or
-unsigned root signatures fail before the notary-ticket and Gatekeeper checks.
-The script does not verify the ZIP digest, install or launch the app, inspect
-UPS hardware, or change security settings. Its PASS covers static signatures,
-the stapled ticket and Gatekeeper assessment; it does not replace opening the
-release through Finder and checking Start, Stop and the widget as described
-above.
+The app verifier's DMG mode checks the mounted app's signed inventory and its
+Gatekeeper assessment; the stapled ticket is validated on the containing DMG.
+Repeat that verifier on the copied, quarantined app before opening it normally.
+The workflow automates this chain and records the exact asset digest.
+
+The manual [second-Mac verification workflow](../.github/workflows/verify-distributed-app.yml)
+checks the fixed-name arm64 DMG against a supplied SHA-256, verifies its
+Developer ID signature, stapled ticket and Gatekeeper open assessment, mounts
+it read-only, and scans for the expected app and structural macOS files. It
+checks the app on the mounted volume and after installation into a run-specific
+`~/Applications` path marked with quarantine. It confirms the launched process
+belongs to that exact bundle, checks WidgetKit extension registration, and
+requests a normal quit. It does not render the widget or access UPS hardware.
+Dispatch it from `main`; release tags
+derive the required asset name (for example,
+`v0.1.0-preview.4-acceptance` expects
+`UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg`). A draft release may not be
+visible to the workflow's read-only token. For a prepublication run, the
+repository owner can supply a short-lived download URL through the optional
+`UPS_ACCEPTANCE_DOWNLOAD_URL` Actions secret. The workflow accepts only the
+two GitHub asset CDN hosts, follows no redirects, and still requires the DMG
+digest. Actions artifacts in this public repository are readable by other
+users with repository access and are not a private prepublication channel.
+The workflow provides no permission to publish or edit releases.
 
 The [E122 recipient addendum](source-delivery/e122-first-io-2026-11-21/START_HERE.md)
 pairs the current public build sources with the corrected first-IO source
