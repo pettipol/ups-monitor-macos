@@ -5,6 +5,7 @@ not promise support beyond the evidence recorded here.
 
 | Area | Evidence | Status / limit |
 |---|---|---|
+| H16 continuous app on SMC1500I (2026-11-30) | 722 consecutive samples over 3,603 seconds, zero missed slots. The signed app and its installed medium desktop widget displayed measurements. The widget subsequently showed **Stopped · stale · On line**. | The Stop request reached the reader. It released USB and exited with code 1 and `guard_error`. The app showed **Read failed** and quit normally. Clean Stop and routine operation remain open. [Details](#smc1500i-continuous-app-and-widget). |
 | H15 bounded terminal trial, candidate E117, SMC1500I (2026-11-28) | Eight fresh samples were observed during 35 seconds of capture. Stop was requested while active and returned code 0; owned resources were released. | Terminal evidence for this candidate and run only. It does not demonstrate continuous monitoring, GUI or widget behavior, or a distributable binary. |
 | Continuous synthetic twin app session (2026-11-28) | The signed twin app started a synthetic operational fixture, displayed 21 samples over 100 seconds, completed Stop and published `stopped` to the shared store. A separate second startup quit normally while acquisition was active. | Synthetic lifecycle evidence for this candidate only. It does not qualify the UPS, hardware reader, daily use, or the installed widget. The separately recorded H15 trial above was a bounded physical-device terminal run, not this continuous app session. See [screenshots](SCREENSHOTS.md#continuous-synthetic-twin-app-and-widget-2026-11-28). |
 | H13 bounded terminal trial, SMC1500I (2026-11-06) | The E66 reader produced eight fresh samples, including charge, estimated runtime, load, input/output voltage and frequency, output current, battery voltage and temperature. The driver derived W and VA from load and nominal ratings. The captured fields had no energy counter. | Stop was requested while active about 35 seconds after the first fresh sample. The reader ended with `guard_error`. Its process and channels closed, ownership was released, the time fuse stayed idle, and macOS still detected the UPS. Normal Stop, sustained monitoring and desktop widget updates remain open. |
@@ -28,6 +29,37 @@ not promise support beyond the evidence recorded here.
 | Offscreen visual probe | Eight synthetic widget/menu/energy component canvases rendered locally with ImageRenderer | Partial raster review only. Progress controls are placeholders; the ordinary/accessibility-requested pair was pixel-identical. No installed-widget, enlarged-text or VoiceOver qualification. |
 | Earlier production UI and history | On 2026-10-11, a production-mode app session showed fresh native UPS data; manual refresh, history controls, short exports and normal quit/reopen were observed. | These historical checks do not establish current compatibility, driver behavior, full UI coverage, VoiceOver support or daily-use qualification. |
 | Energy estimates | Synthetic active-watt integration and host tests passed. A synthetic app window showed Wh, coverage and gaps. H09 provided data for deriving UPS watts. | Real-session Wh coverage and comparison with a reference energy meter remain unverified. |
+
+## SMC1500I continuous app and widget
+
+On 2026-11-30 the signed continuous development app started a managed USB
+session on one APC Smart-UPS C 1500 (SMC1500I). Its details window displayed
+the published measurements. The macOS desktop hosted the medium production-mode
+widget from that app. Its displayed runtime, load, input and output voltage,
+active power and apparent power agreed with the captured sample at the displayed
+precision. A later view of that same capture showed its age and the stale label.
+WidgetKit schedules desktop updates independently of the app's polling interval.
+
+The app observed 722 consecutive samples over 3,603 seconds. The largest gap
+observed was 6.455 seconds, with zero missed slots. Every sample reported
+operation on mains. Following Stop, the collector recorded `failed/guard_error`
+and the reader exited with code 1. The first-I/O diagnostic traced a regular
+report write returning `-1` where 64 bytes were expected. The native reader
+had not recorded a Stop request at that transition. Its cleanup receipt confirmed that it sent
+the protocol Stop and released USB. Both streams closed, the reader process
+and its process group exited, ownership cleared and the app quit normally.
+The app displayed **Read failed**. The same desktop widget retained the last
+capture and displayed **Stopped · stale · On line**. That label denotes an ended
+feed and the mains status of the saved sample. Its retained snapshot matched
+sample 721, one behind the final feed sample. It does not distinguish a reader
+error from a successful Stop. This one-hour trial leaves clean Stop open.
+
+The runtime is an estimate reported by the UPS. The reader derives W and VA from
+separate load fractions and nominal ratings. The two temperature labels share
+one descriptor. The managed session disables in-app energy integration, history
+and alerts. The public screenshot gallery uses synthetic data.
+
+## Interpreting earlier trials
 
 H09/H10 and the later E57 synthetic observation are distinct evidence. A
 successful synthetic session does not resolve H09's failed clean Stop, and the

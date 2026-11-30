@@ -1,9 +1,10 @@
 # Guida Italiana
 
-UPS Monitor Mac è un progetto macOS in sviluppo. Riutilizza il servizio
-Apple di rilevamento delle sorgenti di alimentazione e può configurare un
-client NUT esplicito. Non sostituisce la protezione di arresto di macOS e non
-invia comandi di controllo all'UPS.
+UPS Monitor Mac è un progetto macOS in sviluppo. La modalità ordinaria legge
+le sorgenti di alimentazione esposte da macOS; sono disponibili anche
+un'anteprima con dati simulati e una candidata di sviluppo che apre una
+sessione gestita con un lettore separato. Non sostituisce la protezione di
+arresto di macOS.
 
 ## Stato e limiti
 
@@ -15,19 +16,26 @@ invia comandi di controllo all'UPS.
   etichettata come misura del lato di uscita: il punto fisico non è qualificato.
   Non sono letture di contatore, dati di
   fatturazione o stime complete dei consumi domestici.
-- Sullo Smart-UPS C 1500 (SMC1500I), la prova H09 ha letto carica, autonomia
-  stimata, carico, tensioni e frequenze in ingresso e in uscita, corrente in
-  uscita, tensione della batteria e temperatura. Il lettore ha calcolato W e
-  VA dal carico e dai valori nominali. Nei dati acquisiti manca un contatore
-  Wh/kWh. Stop ha restituito un errore; l’arresto regolare del lettore e la
-  continuità restano da verificare.
-- E70 serve a verificare il widget con dati simulati. Il widget medio di sistema identificato come
-  **UPS Monitor E70 Synthetic Test** ha mostrato 74%, autonomia stimata 35 min,
-  180 W e 215 VA. W e VA erano derivati. Dopo la chiusura
-  normale dell’app ha mostrato **Stopped · stale · On line** conservando i
-  valori. Per questa prova visiva basta tenere il formato **medio E70** sulla
-  scrivania. Il formato piccolo è facoltativo. L’immagine nella guida mostra
-  una [anteprima grafica del formato medio con dati simulati](images/widget-medium-named-offscreen.png).
+- Nelle prove storiche H09 ed H13 sullo Smart-UPS C 1500 (SMC1500I), il lettore
+  ha osservato carica, autonomia stimata, carico, tensioni e frequenze in
+  ingresso e in uscita, corrente in uscita, tensione della batteria e
+  temperatura. W e VA erano derivati dal carico e dai valori nominali; non è
+  stato rilevato un contatore Wh/kWh. H09 e H13 si sono concluse con errori di
+  arresto (`guard_error`), quindi quelle sessioni non hanno verificato uno
+  Stop regolare.
+- La successiva prova terminale H15 ha usato la candidata E117 sullo stesso
+  modello. Ha raccolto otto campioni freschi in 35 secondi. Alla richiesta di
+  Stop il lettore ha rilasciato le risorse ed è uscito con codice 0.
+- Il 30 novembre H16 ha raccolto **722 campioni consecutivi in un’ora**.
+  Il widget medio sulla scrivania ha mostrato più letture reali. Allo Stop il
+  lettore ha rilasciato la connessione USB ed è uscito con codice 1
+  (`guard_error`). L’app ha segnalato **Read failed** e si è chiusa normalmente.
+  Il widget ha conservato l’ultima lettura con **Stopped · stale · On line**.
+  Per l’uso quotidiano resta da verificare la chiusura regolare del lettore.
+- Per vedere i dati della candidata continua sulla scrivania, scegli **UPS Monitor**
+  in formato **medio**. Mostra carica, autonomia stimata, carico, W, VA e
+  tensioni di ingresso e uscita. I widget con `Synthetic Test` nel nome
+  appartengono alle build simulate. [Anteprima grafica con dati simulati](images/widget-medium-named-offscreen.png).
 
 Le informazioni dettagliate sono in
 [`COMPATIBILITY.md`](COMPATIBILITY.md), [`APP_HOST.md`](APP_HOST.md) e
@@ -53,24 +61,33 @@ solo un bundle esplicitamente fornito e un server loopback sintetico.
 
 ## Quale app aprire
 
-Per vedere soltanto l’interfaccia con fixture, compila dalla radice del
-repository usando `-derivedDataPath .build/app`, poi apri il bundle Debug
-`.build/app/Build/Products/Debug/UPS Monitor.app` con l’argomento
-`--synthetic-preview` come indicato in [Quickstart](../README.md#quickstart).
-Questa anteprima usa dati simulati e non legge hardware.
+Scegli il percorso in base a ciò che vuoi osservare:
 
-La preview locale **E84** contiene l’app firmata **UPS Monitor.app** e il
-widget aggiornato. Se hai ricevuto la cartella estratta, apri l’app con un
-doppio clic per consultare i dati resi disponibili dal servizio Apple.
-Se parti dall’archivio, controlla prima l’impronta ed estrailo seguendo la
-[procedura di verifica delle quattro firme](REAL_PREVIEW_PACKAGE.md#verify-and-inspect-a-locally-staged-archive).
-Nel collaudo con dati simulati la copia estratta ha aperto una finestra e
-ha accettato la chiusura normale. In una verifica separata, lo strumento
-di lettura del progetto ha rilevato tramite macOS un UPS su rete con carica
-e tensione della batteria. L’autonomia mancava in quel campione.
+1. **Modalità ordinaria Apple.** Apri `UPS Monitor.app` senza argomenti.
+   L'app usa il servizio Apple delle sorgenti di alimentazione e non avvia il
+   lettore gestito.
+2. **Anteprima con dati simulati.** Compila il bundle Debug come descritto in
+   [Quickstart](../README.md#quickstart), quindi avvialo con
+   `--synthetic-preview`. Questa modalità mostra fixture e non legge hardware.
+   Per il widget simulato, scegli **UPS Monitor Synthetic Test**; il widget
+   normale è **UPS Monitor**, nel formato medio.
+3. **Candidata di sviluppo continua.** Segui la [procedura locale di
+   compilazione](REAL_PREVIEW_PACKAGE.md) scegliendo il profilo
+   `first-io-v1` e `FIRST_IO_RUNTIME=continuous`, che seleziona il runtime
+   continuo senza il limite diagnostico di 90 secondi. Imposta `APP` sul percorso
+   del bundle risultante e apri la GUI in modalità gestita con il solo
+   argomento `--managed-frozen-operational-session`:
 
-La candidata **E66** serve al collaudo separato della lettura USB avanzata.
-Lo stato delle prove sul dispositivo è registrato in [Compatibilità](COMPATIBILITY.md).
+   ```sh
+   open "$APP" --args --managed-frozen-operational-session
+   ```
+
+   La sessione non parte all'apertura: premi **Start operational session**.
+   **Stop session** chiede al lettore di chiudere la sessione e rilasciare la
+   connessione; **Quit UPS Monitor** chiude l'app. Ogni processo ammette una
+   sola sessione: per iniziarne un'altra, esci normalmente e riapri l'app in
+   una nuova istanza. Questa è una candidata locale di sviluppo, non un
+   servizio automatico né una release di distribuzione scaricabile.
 
 ## Anteprima locale
 
@@ -93,14 +110,16 @@ carica sono grandezze distinte. Le stime energia restano in memoria, si
 interrompono ai buchi e ai cambi di sorgente e si esportano separatamente dalla
 cronologia. L'export non è una misura calibrata.
 
-Quando E66 viene avviata nella modalità sperimentale USB, la finestra
-attende il pulsante Start. L’apertura ordinaria usa il servizio Apple.
-La modalità USB richiede un Mac con chip Apple e macOS 27 o
-successivo. H12 si è conclusa con Quit prima di Start. Nel successivo collaudo
-H13 da Terminale, il lettore ha prodotto otto campioni freschi sullo SMC1500I.
-Il controller ha richiesto Stop circa 35 secondi dopo il primo campione.
-Il lettore ha segnalato un errore di chiusura, pur liberando la sessione USB
-e terminando i processi della prova. Lo Stop regolare resta da qualificare.
+Nel percorso sperimentale USB la finestra gestita attende Start; l'apertura
+ordinaria usa il servizio Apple. Il lettore avanzato richiede un Mac con chip
+Apple e macOS 27 o successivo. La prova H12 su E66 si concluse con Quit prima
+di Start. Nella successiva prova H13, il lettore produsse otto campioni freschi
+sullo SMC1500I; Stop fu richiesto circa 35 secondi dopo il primo campione e la
+chiusura terminò con `guard_error`, pur liberando la sessione e i processi.
+La successiva H15 su E117 verificò Stop con codice 0 e rilascio delle risorse
+solo per quella prova terminale; non qualificò il monitoraggio continuo.
+La [scheda del collaudo H16](COMPATIBILITY.md#smc1500i-continuous-app-and-widget)
+documenta la prova successiva dell’app continua e del widget sulla scrivania.
 
 L’app chiede a WidgetKit di aggiornare il riquadro alla prima pubblicazione,
 al primo campione della sessione e quando pubblica lo stato di arresto.

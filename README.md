@@ -13,9 +13,17 @@
 
 **A local-first, read-only UPS monitor for macOS.** It combines Apple power-source observations with an optional user-configured Network UPS Tools (NUT) client path, and presents available readings in a menu-bar app, details window, local history, and a WidgetKit extension.
 
-> **Source preview candidate · `0.1.0-preview.2`**
+> **Source preview · `0.1.0-preview.2`**
 >
-> A signed synthetic twin app run showed Start, 21 fixture samples over 100 seconds, Stop and Quit; a separate run quit normally while acquisition was active. The E62 two-sample session below is an earlier, separate observation. The latest medium-widget image is an offscreen render from shared stopped data; the extension visible on the desktop was not identified in this run. None of these checks qualifies a real UPS or installed-widget freshness. The separate [H15 hardware trial](docs/COMPATIBILITY.md) was bounded to 35 seconds. The deployment target and CI badge are not compatibility claims. See [visual evidence](docs/SCREENSHOTS.md), [widget limits](docs/WIDGET_SIGNING.md), and the [release checklist](docs/RELEASE_CHECKLIST.md).
+> On one APC Smart-UPS C 1500, the advanced app and its medium desktop widget
+> displayed readings from a real USB session. The app polls about every five
+> seconds. The widget shows the capture time and marks old values stale between
+> updates. See the [hardware trial](docs/COMPATIBILITY.md#smc1500i-continuous-app-and-widget)
+> and [illustrated examples with synthetic data](docs/SCREENSHOTS.md).
+>
+> The one-hour trial captured 722 consecutive samples. At Stop the reader released
+> USB and returned an error. The app reported the failure and quit normally.
+> The advanced continuous mode remains a development preview.
 
 ## What It Measures
 
@@ -44,11 +52,11 @@ and [offline build inputs](docs/OFFLINE_DEVELOPER_KIT.md).
 | Synthetic app interaction | E62 (2026-11-04): an earlier session showed two fixture samples, Stop and Quit. On 2026-11-28 a signed synthetic twin showed Start, 21 fixture samples during 100 seconds, Stop and Quit; a separate run quit while acquisition was active. | These are distinct synthetic app sessions, not device measurements. The later run supports this fixture-backed lifecycle only; it does not establish real UPS acquisition, full GUI/accessibility acceptance, menu-bar behavior, or installed-widget freshness. See [visual evidence](docs/SCREENSHOTS.md). |
 | Apple power-source service | Sanitized UPS status, battery charge and battery voltage when reported | One qualitative native observation is recorded. It did not provide AC voltage or active watts; it is not device compatibility or sustained-read evidence. |
 | NUT client path | Allowlisted decoding, bounded local client, and optional configured source | Synthetic loopback fixtures only. No live NUT server or UPS compatibility is claimed. This client path does not install or start a driver or server. |
-| Experimental managed USB collector | Bounded development profiles for APC SMC1500I, with separate real and simulated receipts | H15 established a normal Stop for terminal candidate E117 after eight fresh samples. Earlier runs recorded 24 renewed samples and app-based readings reached the GUI. Daily operation, continuity and widget behavior remain unqualified. See [managed native runtime](docs/MANAGED_NATIVE_RUNTIME.md). |
+| Experimental managed USB collector | A local development build can read the APC SMC1500I over USB. | H15 tested a short terminal session. H16 exercised the continuous app and its desktop widget. See [hardware results](docs/COMPATIBILITY.md#smc1500i-continuous-app-and-widget) and [managed native runtime](docs/MANAGED_NATIVE_RUNTIME.md). |
 | Archived observations | Explicit folder import with a separately supplied executable pin, original timestamps and per-field provenance | Always archived and unqualified, never sent to live monitoring, widgets, history, energy or alerts. Unsigned receipt consistency is not hardware authenticity. See the [archive contract](docs/NUT_APP_CONTRACT.md#explicit-archive-detail); native archive-sheet interaction remains unqualified. |
 | Energy estimates | Integrates eligible active-watt samples separately for the input and UPS channels and exports Wh estimates with time coverage and gaps | Tested with synthetic data. H09 supplied derived UPS watts. Real-session energy coverage and agreement with a meter remain unverified. |
 | Local history | Explicitly opt-in SQLite recording, bounded browsing and JSON/CSV export | Recording defaults off. Synthetic tests do not establish long-term retention behavior on a user account. |
-| Widget | Small and medium views. The medium view can show charge, estimated runtime, load, W, VA and input/output voltage when supplied. | The E70 medium desktop widget showed simulated readings (74%, 35 min, 180 W and 215 VA), then “Stopped · stale · On line” after Quit. W and VA were derived. The first publication, the first sample of a new session and publication of the stopped state can request an immediate refresh. With an unchanged state, ordinary requests are at least five minutes apart. A source or status change can request one after 30 seconds. WidgetKit decides when to redraw. Live-session freshness and real-UPS values in the widget still need verification. H09 reported no Wh/kWh counter. See [visual evidence](docs/SCREENSHOTS.md) and [widget signing and limits](docs/WIDGET_SIGNING.md). |
+| Widget | The medium layout shows charge, estimated runtime, load, W, VA and input/output voltage when available. | In H16 the production-mode medium desktop widget displayed real measurements and successive capture times. After ten seconds it marked the previous capture stale. Ordinary reload requests are at least five minutes apart for an unchanged state. First publication, first session sample and Stop can request an immediate reload. WidgetKit chooses when to redraw. See [visual examples](docs/SCREENSHOTS.md) and [widget signing and limits](docs/WIDGET_SIGNING.md). |
 | Alerts | Optional, default-off session alerts for selected monitoring conditions | macOS authorization and actual banner presentation remain unqualified. Alerts are not shutdown protection. |
 
 The native service observation excluded the Mac's internal battery from monitored sources. No USB interface was opened. Readings can be missing; missing is never represented as zero. Watts (`W`), volt-amperes (`VA`) and estimated watt-hours (`Wh`) are distinct quantities, with derived values, estimates and stale captures labelled. See the [compatibility matrix](docs/COMPATIBILITY.md) and [native observation](docs/NATIVE_BASELINE.md) for the evidence boundary.
@@ -150,13 +158,13 @@ It emits sanitized JSON with opaque process-local source IDs. It does not open U
 - `UPSModel` defines the shared typed snapshot, units, status, provenance and validation rules.
 - `UPSMonitorUI` contains menu, details, energy and history presentation components; `UPSAppHost` connects those components to app state.
 - `UPSEnergy` integrates eligible input and UPS active-watt samples in memory; `UPSHistory` provides opt-in local persistence and browsing.
-- `UPSWidgetData`, `UPSWidgetBridge` and `UPSWidgetUI` define the latest-snapshot path and widget view. Synthetic App Group publication has been observed; real-device widget operation remains unqualified.
+- `UPSWidgetData`, `UPSWidgetBridge` and `UPSWidgetUI` publish and present the most recent capture. The [SMC1500I trial](docs/COMPATIBILITY.md#smc1500i-continuous-app-and-widget) covers one installed medium desktop widget.
 
 ## Project Status
 
 The candidate source version is `0.1.0-preview.2`. Hosted CI covers synthetic tests, release builds, plist checks and an ad-hoc signature check. The timed continuity simulation requires `UPS_CONTINUITY_SIM_ROOT` to point to a private writable directory and runs separately from the default CI. See the [CI record](docs/CI.md) for earlier runs, toolchain and skipped checks.
 
-H15 verified a clean Stop from Terminal on E117. H16 had not run at this checkpoint. The medium E70 widget has shown simulated readings and a stopped/stale state after Quit. Desktop acceptance still requires observing fresh readings and the transition after Stop on the release candidate. A public binary also requires an artifact-specific redistribution review, distribution signing, notarization and a verified installation on an independent compatible Mac. See the [release checklist](docs/RELEASE_CHECKLIST.md).
+The [H16 trial](docs/COMPATIBILITY.md#smc1500i-continuous-app-and-widget) covers the signed local development app and its desktop widget. A downloadable app still requires a review of the components actually bundled, distribution signing, notarization and installation testing on an independent compatible Mac. See the [release checklist](docs/RELEASE_CHECKLIST.md).
 
 ## Documentation
 
@@ -178,6 +186,5 @@ H15 verified a clean Stop from Terminal on E117. H16 had not run at this checkpo
 
 Original project code is MIT-licensed; third-party components retain their own terms. NUT-derived patches and their applicable license are documented separately in [third-party notices](THIRD_PARTY_NOTICES.md). This source preview does not distribute a NUT binary. See [LICENSE](LICENSE) and the notices before reuse or redistribution.
 
-The continuous backend remains experimental. Its public-source offline replay and
-diagnostic formatter have been checked; this does not resolve or qualify the live
-continuous path. See [current offline evidence and remaining gates](docs/CONTINUOUS_OFFLINE_QUALIFICATION.md).
+The advanced backend remains experimental. See the [SMC1500I hardware trial](docs/COMPATIBILITY.md#smc1500i-continuous-app-and-widget)
+and the [earlier offline replay qualification](docs/CONTINUOUS_OFFLINE_QUALIFICATION.md).

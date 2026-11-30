@@ -14,18 +14,21 @@ The [E89 local candidate check](LOCAL_VALIDATION_2026-11-19.md) verifies the
 updated HIDAPI 0.16 package and its source reconstruction. The later H15
 terminal trial on candidate E117 and an SMC1500I observed eight fresh samples
 over 35 seconds. After a Stop request while active, the reader exited with code
-0 and released its resources. Synthetic app lifecycle evidence and an offscreen
-widget render are now recorded below; hardware continuity, an identified
-installed desktop widget and installation of the distribution candidate remain
-separate checks.
+0 and released its resources.
+
+H16 on 2026-11-30 verified an hour of acquisition and 722 consecutive samples
+on the SMC1500I. The installed medium widget showed successive real captures
+and the stopped/stale state. The reader released the USB connection at Stop,
+but returned code 1 with `guard_error`. The app reported the failure and quit.
+Clean Stop in the continuous build, qualification for daily use and independent
+installation of a distributable build remain open.
+[Full H16 result](COMPATIBILITY.md#smc1500i-continuous-app-and-widget).
 
 On 2026-11-28, a signed synthetic twin app run showed 21 fixture samples during
 100 seconds, a completed Stop and `stopped` shared state. A separate second
 startup quit normally during acquisition. The app window is synthetic evidence;
 the accompanying medium widget is an offscreen render from stopped shared data.
-The desktop extension was not identified during this run, so installed-widget
-behavior remains unverified. These checks do not extend H15's separate
-bounded hardware result or qualify a real UPS. See the [visual record](SCREENSHOTS.md)
+The desktop extension was not identified during that synthetic run. See the [visual record](SCREENSHOTS.md)
 and [compatibility table](COMPATIBILITY.md).
 
 The local E74 package built and signed the app and widget using the native
