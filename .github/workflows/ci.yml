@@ -44,6 +44,9 @@ jobs:
       - name: Verify distribution inventory with synthetic app bundles
         run: python3 -I -S -B scripts/test_verify_distribution_runtime.py
 
+      - name: Select the application from a release with corresponding sources
+        run: python3 -B -m unittest discover -s scripts -p test_select_public_release_asset.py
+
   macos:
     name: Source, tests and ad-hoc build
     needs: reader-contracts
