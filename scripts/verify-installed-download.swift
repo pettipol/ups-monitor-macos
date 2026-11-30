@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import CoreGraphics
+import Darwin
 import Foundation
 import Security
 import WidgetKit
@@ -35,6 +36,95 @@ func automaticConfirmationAllowed(environment: [String: String], runID: String,
     environment["GITHUB_ACTIONS"] == "true" && environment["RUNNER_ENVIRONMENT"] == "github-hosted"
         && environment["GITHUB_RUN_ID"] == runID && baselineWindowCount == 0 && candidates == 1
 }
+// URL equality includes representation details. Bind acceptance to the verified
+// directory and executable resources instead; never accept only a bundle ID/name.
+struct ResourceIdentity: Equatable {
+    let device: dev_t
+    let inode: ino_t
+}
+struct LaunchReceipt {
+    let app: NSRunningApplication?
+    let failed: Bool
+    let error: String
+    let callbackOnMain: Bool
+}
+final class LaunchResult: @unchecked Sendable {
+    private let lock = NSLock()
+    private var receipt: LaunchReceipt?
+    func record(app: NSRunningApplication?, error: Error?) {
+        var classification = "none"
+        if let error = error as NSError? {
+            let domain = error.domain == NSOSStatusErrorDomain ? "OSStatus" : (error.domain == NSCocoaErrorDomain ? "Cocoa" : "other")
+            classification = "\(domain):\(error.code)"
+        }
+        let value = LaunchReceipt(app: app, failed: error != nil || app == nil,
+                                  error: classification, callbackOnMain: Thread.isMainThread)
+        lock.lock()
+        receipt = value
+        lock.unlock()
+    }
+    func snapshot() -> LaunchReceipt? {
+        lock.lock()
+        defer { lock.unlock() }
+        return receipt
+    }
+}
+func resourceIdentity(_ url: URL?, directory: Bool) -> ResourceIdentity? {
+    guard let url, url.isFileURL else { return nil }
+    var status = stat()
+    guard lstat(url.path, &status) == 0,
+          status.st_mode & S_IFMT == (directory ? S_IFDIR : S_IFREG) else { return nil }
+    return ResourceIdentity(device: status.st_dev, inode: status.st_ino)
+}
+func sameResource(_ url: URL?, as identity: ResourceIdentity?, directory: Bool) -> Bool {
+    guard let identity else { return false }
+    return resourceIdentity(url, directory: directory) == identity
+}
+func runResourceTests() throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent("ups-identity-fixture-" + UUID().uuidString, isDirectory: true)
+    try fm.createDirectory(at: root, withIntermediateDirectories: false)
+    defer { try? fm.removeItem(at: root) }
+    let beforeCreation = root.appendingPathComponent("Synthetic.app")
+    try fm.createDirectory(at: beforeCreation, withIntermediateDirectories: false)
+    let withDirectoryHint = URL(fileURLWithPath: beforeCreation.path, isDirectory: true)
+    let withoutDirectoryHint = URL(fileURLWithPath: beforeCreation.path, isDirectory: false)
+    let identity = resourceIdentity(beforeCreation, directory: true)
+    precondition(identity != nil)
+    precondition(sameResource(withDirectoryHint, as: identity, directory: true))
+    precondition(sameResource(withoutDirectoryHint, as: identity, directory: true))
+    precondition(withoutDirectoryHint.standardizedFileURL != withDirectoryHint.standardizedFileURL,
+                 "fixture must exercise unequal URL representations for the same directory")
+    let other = root.appendingPathComponent("Wrong.app", isDirectory: true)
+    try fm.createDirectory(at: other, withIntermediateDirectories: false)
+    precondition(!sameResource(other, as: identity, directory: true))
+    let link = root.appendingPathComponent("Link.app", isDirectory: false)
+    try fm.createSymbolicLink(at: link, withDestinationURL: beforeCreation)
+    precondition(!sameResource(link, as: identity, directory: true), "final-component symlinks must be rejected")
+    precondition(!sameResource(URL(fileURLWithPath: link.path, isDirectory: true), as: identity, directory: true))
+    precondition(!sameResource(root.appendingPathComponent("Missing.app"), as: identity, directory: true))
+    let executable = root.appendingPathComponent("inert-file")
+    try Data("synthetic, never executed".utf8).write(to: executable)
+    precondition(!sameResource(executable, as: identity, directory: true))
+    try fm.moveItem(at: beforeCreation, to: root.appendingPathComponent("Retained.app", isDirectory: true))
+    try fm.createDirectory(at: beforeCreation, withIntermediateDirectories: false)
+    precondition(!sameResource(beforeCreation, as: identity, directory: true), "same path with a replaced directory must fail")
+    print("PASS: 10 synthetic resource-identity checks; disposable directories and inert files only.")
+}
+func runLaunchReceiptTests() {
+    let result = LaunchResult()
+    let ready = DispatchSemaphore(value: 0)
+    precondition(result.snapshot() == nil)
+    DispatchQueue.global().async {
+        result.record(app: nil, error: NSError(domain: NSOSStatusErrorDomain, code: -50,
+                                               userInfo: [NSLocalizedDescriptionKey: "synthetic private detail"]))
+        ready.signal()
+    }
+    precondition(ready.wait(timeout: .now() + 2) == .success, "concurrent callback must not need main-queue draining")
+    precondition(result.snapshot()?.error == "OSStatus:-50", "receipt must retain only safe error classification")
+    precondition(result.snapshot()?.callbackOnMain == false)
+    print("PASS: 4 concurrent launch-receipt checks; no UI or app launch performed.")
+}
 func runPolicyTests() {
     let names: Set<String> = ["UPS Monitor", "UPS Monitor Verification-123"]
     let ordinary = "“UPS Monitor” is an app downloaded from the Internet. Are you sure you want to open it?"
@@ -61,6 +151,9 @@ func runPolicyTests() {
 }
 if CommandLine.arguments == [CommandLine.arguments[0], "--self-test"] {
     runPolicyTests()
+    runLaunchReceiptTests()
+    do { try runResourceTests() }
+    catch { fputs("FAIL: could not complete disposable resource-identity fixtures.\n", stderr); exit(1) }
     exit(0)
 }
 let args = CommandLine.arguments
@@ -106,41 +199,107 @@ guard let bundle = Bundle(url: source),
     fputs("FAIL: app/widget bundle identity or layout mismatch.\n", stderr); exit(1)
 }
 let manager = FileManager.default
-let destination = manager.homeDirectoryForCurrentUser
-    .appendingPathComponent("Applications/UPS Monitor Verification-\(runID).app")
-try manager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-guard !manager.fileExists(atPath: destination.path) else {
-    fputs("FAIL: unique install destination already exists.\n", stderr); exit(1)
+let runDirectory = manager.homeDirectoryForCurrentUser
+    .appendingPathComponent("Applications/UPS Monitor Verification-\(runID)", isDirectory: true)
+let destination = runDirectory.appendingPathComponent("UPS Monitor.app", isDirectory: true)
+let sourceDirectoryIdentity = resourceIdentity(source, directory: true)
+let sourceExecutableIdentity = resourceIdentity(bundle.executableURL, directory: false)
+var installedDirectoryIdentity: ResourceIdentity?
+var installedExecutableIdentity: ResourceIdentity?
+func isExactInstalledApp(_ app: NSRunningApplication) -> Bool {
+    app.bundleIdentifier == appID
+        && sameResource(app.bundleURL, as: installedDirectoryIdentity, directory: true)
+        && sameResource(app.executableURL, as: installedExecutableIdentity, directory: false)
+}
+func locationClass(_ url: URL?, directory: Bool = true) -> String {
+    guard let url else { return "missing" }
+    if sameResource(url, as: directory ? installedDirectoryIdentity : installedExecutableIdentity, directory: directory) { return "installed-resource" }
+    if sameResource(url, as: directory ? sourceDirectoryIdentity : sourceExecutableIdentity, directory: directory) { return "mounted-source-resource" }
+    if url.path.contains("/AppTranslocation/") { return "translocation-unverified" }
+    return manager.fileExists(atPath: url.path) ? "other" : "missing"
+}
+do { try manager.createDirectory(at: runDirectory.deletingLastPathComponent(), withIntermediateDirectories: true) }
+catch { fputs("FAIL: could not create the unique installation directory.\n", stderr); exit(1) }
+guard mkdir(runDirectory.path, 0o700) == 0,
+      let ownedParent = resourceIdentity(runDirectory, directory: true) else {
+    fputs("FAIL: could not reserve an unused test directory.\n", stderr); exit(1)
+}
+func removeRunInstallation() {
+    guard sameResource(runDirectory, as: ownedParent, directory: true) else { return }
+    if sameResource(destination, as: installedDirectoryIdentity, directory: true) {
+        try? manager.removeItem(at: destination)
+    }
+    let metadata = runDirectory.appendingPathComponent(".DS_Store", isDirectory: false)
+    if resourceIdentity(metadata, directory: false) != nil { _ = unlink(metadata.path) }
+    if rmdir(runDirectory.path) != 0 {
+        fputs("CLEANUP_INCOMPLETE: residual files retained for disposable runner teardown.\n", stderr)
+    }
 }
 func failInstalled(_ message: String, app explicitApp: NSRunningApplication? = nil) -> Never {
     fputs("FAIL: \(message)\n", stderr)
-    let app = explicitApp ?? NSRunningApplication.runningApplications(withBundleIdentifier: appID)
-        .first { $0.bundleURL?.standardizedFileURL == destination.standardizedFileURL }
+    let matches = NSRunningApplication.runningApplications(withBundleIdentifier: appID)
+    if matches.contains(where: { !$0.isTerminated && !isExactInstalledApp($0) }) {
+        fputs("CLEANUP_INCOMPLETE: a process of unverified origin was left for hosted runner teardown.\n", stderr)
+    }
+    let app = explicitApp.flatMap { isExactInstalledApp($0) ? $0 : nil }
+        ?? matches.first(where: isExactInstalledApp)
     if let app, !app.isTerminated {
         _ = app.terminate()
         let deadline = Date().addingTimeInterval(10)
         while !app.isTerminated && Date() < deadline { tick() }
     }
-    if app == nil || app!.isTerminated { try? manager.removeItem(at: destination) }
+    if app == nil || app!.isTerminated { removeRunInstallation() }
     exit(1)
 }
-func runTool(_ process: Process, failure: String, timeout: TimeInterval = 90) {
+func runTool(_ process: Process, failure: String, timeout: TimeInterval = 90,
+             unavailableStatus: Int32? = nil) {
     do { try process.run() }
     catch { failInstalled(failure) }
     let deadline = Date().addingTimeInterval(timeout)
     guard finishTool(process, by: deadline) else { failInstalled("timeout: " + failure) }
-    guard process.terminationStatus == 0 else { failInstalled(failure) }
+    if let unavailableStatus, process.terminationStatus == unavailableStatus {
+        print("Visible GUI at installation boundary: " + visibleWindowDiagnostic())
+        removeRunInstallation()
+        fputs("INSTALLATION_UNAVAILABLE: normal Finder transfer was unavailable; product launch was not tested.\n", stderr)
+        exit(unavailableStatus)
+    }
+    guard process.terminationStatus == 0 else { failInstalled(failure + " (tool status \(process.terminationStatus))") }
 }
-do { try manager.copyItem(at: source, to: destination) }
-catch { failInstalled("could not install the verified app copy") }
-let quarantine = Process()
-quarantine.executableURL = URL(fileURLWithPath: "/usr/bin/xattr")
-quarantine.arguments = ["-w", "com.apple.quarantine", "0081;\(String(Int(Date().timeIntervalSince1970), radix: 16));GitHub Actions;", destination.path]
-runTool(quarantine, failure: "could not mark installed app as quarantined for Gatekeeper assessment")
+let finderCopy = Process()
+finderCopy.executableURL = URL(fileURLWithPath: "/usr/bin/swift")
+finderCopy.arguments = ["scripts/finder-copy-verified-app.swift", source.path, destination.path, runID]
+runTool(finderCopy, failure: "Finder could not install the verified app copy", timeout: 90, unavailableStatus: 21)
+installedDirectoryIdentity = resourceIdentity(destination, directory: true)
+// Finder must preserve download provenance. Do not rewrite its quarantine flags:
+// doing so would change the recipient installation semantics under observation.
+let quarantineLength = getxattr(destination.path, "com.apple.quarantine", nil, 0, 0, XATTR_NOFOLLOW)
+guard quarantineLength > 0, quarantineLength <= 4096 else {
+    failInstalled("Finder-installed app does not expose bounded download quarantine metadata")
+}
+var quarantineBytes = [UInt8](repeating: 0, count: quarantineLength)
+let quarantineRead = quarantineBytes.withUnsafeMutableBytes {
+    getxattr(destination.path, "com.apple.quarantine", $0.baseAddress, $0.count, 0, XATTR_NOFOLLOW)
+}
+guard quarantineRead == quarantineLength,
+      let quarantineText = String(bytes: quarantineBytes, encoding: .utf8),
+      let flagText = quarantineText.split(separator: ";").first,
+      flagText.count == 4, let quarantineFlags = UInt16(flagText, radix: 16), quarantineFlags & 1 == 1 else {
+    failInstalled("Finder-installed app download quarantine metadata is invalid")
+}
+guard quarantineFlags & 0x0040 == 0 else {
+    print("Finder transfer returned an app already marked approved (flags=\(flagText)).")
+    failInstalled("unapproved first launch could not be exercised")
+}
+print("PASS: Finder-installed app retains unapproved download quarantine (flags=\(flagText)).")
 let verifier = Process()
 verifier.executableURL = URL(fileURLWithPath: "/bin/bash")
 verifier.arguments = ["scripts/verify-distribution-app.sh", "--in-notarized-dmg", destination.path]
 runTool(verifier, failure: "installed app signature, inventory or Gatekeeper verification failed")
+installedDirectoryIdentity = resourceIdentity(destination, directory: true)
+installedExecutableIdentity = resourceIdentity(Bundle(url: destination)?.executableURL, directory: false)
+guard installedDirectoryIdentity != nil, installedExecutableIdentity != nil else {
+    failInstalled("verified installed directory or executable resource identity is unavailable")
+}
 guard NSRunningApplication.runningApplications(withBundleIdentifier: appID).isEmpty else {
     failInstalled("same bundle identifier was already running")
 }
@@ -155,8 +314,7 @@ let clock = ContinuousClock()
 // Only these Apple UI services are eligible to host the confirmation.
 // Bundle identifiers alone are insufficient: require an Apple-signed sender too.
 let promptOwners = ["com.apple.CoreServicesUIAgent", "com.apple.UserNotificationCenter", "com.apple.SecurityAgent"]
-func trustedPromptOwner(_ service: NSRunningApplication) -> Bool {
-    guard let identifier = service.bundleIdentifier, promptOwners.contains(identifier) else { return false }
+func isAppleSigned(_ service: NSRunningApplication) -> Bool {
     var code: SecCode?
     var requirement: SecRequirement?
     let attributes = [kSecGuestAttributePid as String: NSNumber(value: service.processIdentifier)] as CFDictionary
@@ -165,6 +323,30 @@ func trustedPromptOwner(_ service: NSRunningApplication) -> Bool {
           SecRequirementCreateWithString("anchor apple" as CFString, [], &requirement) == errSecSuccess,
           let requirement else { return false }
     return SecCodeCheckValidity(code, [], requirement) == errSecSuccess
+}
+func trustedPromptOwner(_ service: NSRunningApplication) -> Bool {
+    guard let identifier = service.bundleIdentifier, promptOwners.contains(identifier) else { return false }
+    return isAppleSigned(service)
+}
+func visibleWindowDiagnostic() -> String {
+    let knownOwners = ["com.apple.finder", "com.apple.CoreServicesUIAgent", "com.apple.UserNotificationCenter", "com.apple.SecurityAgent"]
+    let frontmost = NSWorkspace.shared.frontmostApplication
+    let category: String
+    if let frontmost, let id = frontmost.bundleIdentifier, knownOwners.contains(id), isAppleSigned(frontmost) {
+        category = id
+    } else { category = frontmost == nil ? "none" : "other" }
+    guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+        return "frontmost=\(category), visible-window-count=unknown"
+    }
+    var counts = Dictionary(uniqueKeysWithValues: knownOwners.map { ($0, 0) })
+    var other = 0
+    for window in windows {
+        guard let pid = window[kCGWindowOwnerPID as String] as? pid_t,
+              let owner = NSRunningApplication(processIdentifier: pid), let id = owner.bundleIdentifier,
+              knownOwners.contains(id), isAppleSigned(owner) else { other += 1; continue }
+        counts[id, default: 0] += 1
+    }
+    return "frontmost=\(category), visible-window-count=\(windows.count), known-owner-counts=\(knownOwners.map { "\($0):\(counts[$0, default: 0])" }.joined(separator: ",")), other-owner-count=\(other)"
 }
 struct PromptWindow {
     let pid: pid_t
@@ -254,35 +436,41 @@ let bundleNameDiffers = bundle.object(forInfoDictionaryKey: "CFBundleName") as? 
 let hostedConfirmation = automaticConfirmationAllowed(environment: ProcessInfo.processInfo.environment, runID: runID,
                                                       baselineWindowCount: baselineCount, candidates: 1)
 print("First-open baseline: AX=\(AXIsProcessTrusted()), complete=\(baseline.complete), owner-windows=\(baseline.windows.count), bundle-name-differs-from-install=\(bundleNameDiffers), hosted-confirmation=\(hostedConfirmation).")
+print("Visible GUI baseline: " + visibleWindowDiagnostic())
 // NSWorkspace is the normal LaunchServices path; no direct executable launch or override flags.
-var launchCompleted = false
-var launchFailed = false
-var completionApp: NSRunningApplication?
-var launchError = "none"
+let launchResult = LaunchResult()
 print("Starting normal LaunchServices open on the quarantined, verified installation.")
 let openConfiguration = NSWorkspace.OpenConfiguration()
 openConfiguration.allowsRunningApplicationSubstitution = false
 NSWorkspace.shared.openApplication(at: destination, configuration: openConfiguration) { app, error in
-    // AppKit calls completion on a concurrent queue; keep all observed state on main.
-    DispatchQueue.main.async {
-        completionApp = app
-        launchFailed = error != nil || app == nil
-        if let error = error as NSError? {
-            let domain = error.domain == NSOSStatusErrorDomain ? "OSStatus" : (error.domain == NSCocoaErrorDomain ? "Cocoa" : "other")
-            launchError = "\(domain):\(error.code)"
-        }
-        launchCompleted = true
-    }
+    // Capture on AppKit's concurrent callback queue, without depending on main-queue scheduling.
+    launchResult.record(app: app, error: error)
 }
 var launched: NSRunningApplication?
 let launchDeadline = clock.now.advanced(by: .seconds(60))
 var confirmed = false
 var confirmationAttempted = false
 var lastDiagnostic = ""
-while (launched == nil || !launchCompleted) && clock.now < launchDeadline {
-    launched = NSRunningApplication.runningApplications(withBundleIdentifier: appID)
-        .first { $0.isFinishedLaunching && $0.bundleURL?.standardizedFileURL == destination.standardizedFileURL }
-    if launchCompleted && launchFailed { failInstalled("LaunchServices returned an error (\(launchError))") }
+var lastProcessDiagnostic = ""
+var observedCallback = false
+func callbackDiagnostic(_ receipt: LaunchReceipt) -> String {
+    "app-present=\(receipt.app != nil), pid=\(receipt.app?.processIdentifier ?? 0), location=\(locationClass(receipt.app?.bundleURL)), executable=\(locationClass(receipt.app?.executableURL, directory: false)), finished=\(receipt.app?.isFinishedLaunching ?? false), callback-on-main=\(receipt.callbackOnMain), error=\(receipt.error)"
+}
+while (launched == nil || launchResult.snapshot() == nil) && clock.now < launchDeadline {
+    let processes = NSRunningApplication.runningApplications(withBundleIdentifier: appID)
+    launched = processes.first { $0.isFinishedLaunching && isExactInstalledApp($0) }
+    let processDiagnostic = processes.map { app in
+        "pid=\(app.processIdentifier), bundle=\(locationClass(app.bundleURL)), executable=\(locationClass(app.executableURL, directory: false)), finished=\(app.isFinishedLaunching), activation-policy=\(app.activationPolicy.rawValue), active=\(app.isActive), hidden=\(app.isHidden), terminated=\(app.isTerminated)"
+    }.sorted().joined(separator: "; ")
+    if processDiagnostic != lastProcessDiagnostic {
+        print("Matching process observation: " + processDiagnostic)
+        lastProcessDiagnostic = processDiagnostic
+    }
+    if let receipt = launchResult.snapshot(), !observedCallback {
+        observedCallback = true
+        print("LaunchServices callback: " + callbackDiagnostic(receipt))
+        if receipt.failed { failInstalled("LaunchServices returned an error (\(receipt.error))") }
+    }
     if !confirmationAttempted {
         let scan = scanPromptWindows(until: min(launchDeadline, clock.now.advanced(by: .seconds(3))))
         let decisions = scan.windows.map {
@@ -314,15 +502,17 @@ while (launched == nil || !launchCompleted) && clock.now < launchDeadline {
     tick(0.25)
 }
 let runningMatches = NSRunningApplication.runningApplications(withBundleIdentifier: appID)
-let exactMatches = runningMatches.filter { $0.bundleURL?.standardizedFileURL == destination.standardizedFileURL }
-print("Launch observation: normal first-open dialog confirmed=\(confirmed), confirmation-attempted=\(confirmationAttempted), Accessibility available=\(AXIsProcessTrusted()), LaunchServices completion=\(launchCompleted), error=\(launchError), matching-bundle-processes=\(runningMatches.count), exact-path-processes=\(exactMatches.count), exact-path-finished=\(exactMatches.filter { $0.isFinishedLaunching }.count).")
-guard launchCompleted, !launchFailed,
-      completionApp?.bundleURL?.standardizedFileURL == destination.standardizedFileURL,
-      completionApp?.processIdentifier == launched?.processIdentifier else {
+let exactMatches = runningMatches.filter { isExactInstalledApp($0) }
+let receipt = launchResult.snapshot()
+if let receipt, !observedCallback { print("LaunchServices callback: " + callbackDiagnostic(receipt)) }
+print("Visible GUI final: " + visibleWindowDiagnostic())
+print("Launch observation: normal first-open dialog confirmed=\(confirmed), confirmation-attempted=\(confirmationAttempted), Accessibility available=\(AXIsProcessTrusted()), LaunchServices completion=\(receipt != nil), error=\(receipt?.error ?? "none"), matching-bundle-processes=\(runningMatches.count), exact-resource-processes=\(exactMatches.count), exact-resource-finished=\(exactMatches.filter { $0.isFinishedLaunching }.count).")
+guard let receipt, !receipt.failed, let completionApp = receipt.app,
+      isExactInstalledApp(completionApp), completionApp.processIdentifier == launched?.processIdentifier else {
     failInstalled("normal LaunchServices open did not complete successfully", app: launched)
 }
 guard let app = launched, app.bundleIdentifier == appID,
-      app.bundleURL?.standardizedFileURL == destination.standardizedFileURL,
+      isExactInstalledApp(app),
       app.processIdentifier > 0 else {
     failInstalled("normal launch did not yield the exact installed app PID")
 }
@@ -358,5 +548,8 @@ guard app.terminate() else { failInstalled("app declined normal quit", app: app)
 let quitDeadline = Date().addingTimeInterval(20)
 while !app.isTerminated && Date() < quitDeadline { tick(0.2) }
 guard app.isTerminated else { failInstalled("app did not quit normally", app: app) }
-try manager.removeItem(at: destination)
+removeRunInstallation()
+guard !manager.fileExists(atPath: runDirectory.path) else {
+    fputs("FAIL: run-specific installation cleanup was incomplete.\n", stderr); exit(1)
+}
 print("PASS: app quit normally and the run-specific installation was removed.")

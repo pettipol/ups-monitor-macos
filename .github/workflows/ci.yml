@@ -50,6 +50,12 @@ jobs:
       - name: Check normal first-open dialog classification without launching an app
         run: swift scripts/verify-installed-download.swift --self-test
 
+      - name: Check recipient copy and quarantine handling with synthetic inputs
+        run: |
+          swift scripts/finder-copy-verified-app.swift --self-test
+          python3 -I -S -B scripts/quarantine-downloaded-dmg.py --self-test
+          python3 -I -S -B scripts/test_quarantine_downloaded_dmg.py
+
   macos:
     name: Source, tests and ad-hoc build
     needs: reader-contracts
