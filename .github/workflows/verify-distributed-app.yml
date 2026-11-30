@@ -106,6 +106,12 @@ jobs:
           [[ "$ACTUAL_SHA256_NORMALIZED" == "$EXPECTED_SHA256_NORMALIZED" ]] || { echo 'FAIL: DMG SHA-256 mismatch.' >&2; exit 1; }
           echo 'PASS: DMG SHA-256 matches the supplied digest.'
 
+          # curl/gh do not apply browser quarantine. Add it to the downloaded
+          # container before mounting; never rewrite quarantine on the installed app.
+          # Recipient path follows Apple TN2206: quarantined DMG -> Finder copy -> open.
+          # https://developer.apple.com/library/archive/technotes/tn2206/_index.html
+          python3 -I -S -B scripts/quarantine-downloaded-dmg.py "$DMG"
+
           IMAGE_FORMAT=$(/usr/bin/hdiutil imageinfo -format "$DMG" 2>/dev/null) || { echo 'FAIL: invalid disk image.' >&2; exit 1; }
           [[ "$IMAGE_FORMAT" == 'UDZO' ]] || { echo 'FAIL: expected an Apple silicon UDZO disk image.' >&2; exit 1; }
           /usr/bin/codesign --verify --strict "$DMG" >"$RUNNER_TEMP/dmg-signature.txt" 2>&1 || { echo 'FAIL: DMG code signature verification failed.' >&2; exit 1; }
@@ -162,7 +168,8 @@ jobs:
               if [[ "$SWIFT_STATUS" -eq 20 ]]; then
                 echo '- GUI_SESSION_UNAVAILABLE: DMG and mounted app static checks passed; installed launch, widget registration and normal quit were not verified.'
               else
-                echo "- GUI/install acceptance checks failed with status $SWIFT_STATUS; inspect the step log for the specific result."
+                echo "- GUI/install acceptance checks failed with status $SWIFT_STATUS; inspect the classified step log."
+                echo '- If Finder automation or GUI access is unavailable, repeat the same quarantined DMG and native Finder installation on a clean Mac with a human GUI; no TCC grant or system permission changes are made by this test.'
               fi
             } >> "$GITHUB_STEP_SUMMARY"
             exit "$SWIFT_STATUS"
@@ -176,6 +183,8 @@ jobs:
             echo "- Asset: $ASSET"
             echo "- SHA-256: $ACTUAL_SHA256"
             echo '- Signed UDZO DMG, stapled container ticket, and Gatekeeper open assessment passed.'
+            echo '- Downloaded DMG quarantine was applied before mounting; native Finder copied only the verified app into a fresh run-specific Applications directory.'
+            echo '- Installed quarantine was observed and assessed without changing its flags.'
             echo '- Mounted app and quarantined installed app passed the five-signature/runtime inventory verifier.'
             echo '- Normal launch, exact installed bundle PID, WidgetKit registration, and normal quit passed.'
             echo '- Widget rendering and UPS hardware behavior were not tested.'
