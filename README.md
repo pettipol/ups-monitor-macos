@@ -13,26 +13,26 @@
 
 **A local-first, read-only UPS monitor for macOS.** It combines Apple power-source observations with an optional user-configured Network UPS Tools (NUT) client path, and presents available readings in a menu-bar app, details window, local history, and a WidgetKit extension.
 
-> **Latest tagged release · `0.1.0-preview.4`**
+> **Latest tagged source release · `0.1.0-preview.5` (build 4)**
 >
-> On one APC Smart-UPS C 1500, the advanced app and its medium desktop widget
-> displayed readings from a real USB session. The app polls about every five
-> seconds. The widget shows the capture time and marks old values stale between
-> updates. See the [hardware trial](docs/COMPATIBILITY.md#smc1500i-continuous-app-and-widget)
-> and [illustrated examples with synthetic data](docs/SCREENSHOTS.md).
+> Preview.5 publishes source code and a checksum, not an installable app or
+> DMG. Download the [source archive](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz),
+> view the [release notes and assets](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.5),
+> or verify the [SHA-256 file](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz.sha256).
 >
-> The one-hour trial captured 722 consecutive samples. A later trial on preview.3
-> verified two clean Stops, restarting acquisition and quitting from the normal app.
-> Preview.4 uses the reader's timestamps to estimate energy across valid readings.
+> Build 4 adds the widget-to-details URL route, Apple basic-reading guidance,
+> and an **App status** row in Details. The installed build's URL route was
+> verified; a normal click on an uncovered desktop widget has not been demonstrated.
+> No new hardware compatibility is claimed. Historical device trials are recorded
+> in the [compatibility record](docs/COMPATIBILITY.md).
 
-The current candidate adds a managed-reader choice to the regular app and
-shows estimated energy in Wh with its measurement coverage. The included
-reader must match the app's compiled manifest pin for Start to be available.
-In the preview.5 source, clicking either widget size opens the details
-window. The Apple view explains how to start advanced reading when macOS
-reports only basic values. The details window shows the current reader state.
-The [cooperative Stop profile](backend/nut/native-build/cooperative-stop-v1/README.md)
-preserves USB errors and includes a synthetic replay for interrupted reads.
+The source archive is for developers and does not include a built application
+or the managed-reader runtime. A compatible runtime must match the app's
+compiled manifest pin for **Start** to be available. The [English user
+manual](docs/USER_MANUAL.md) and [manuale italiano](docs/MANUALE_UTENTE.md)
+describe the preview.5 interface. The [cooperative Stop profile](backend/nut/native-build/cooperative-stop-v1/README.md)
+is development material with synthetic replay; it does not add hardware
+qualification.
 
 ![Medium UPS widget with power, voltage and estimated energy, using synthetic data](docs/images/managed-energy-widget-synthetic.png)
 
@@ -93,12 +93,13 @@ See the [gallery](docs/SCREENSHOTS.md) for provenance and the earlier [rendering
 
 ## Quickstart
 
-For a versioned source download, select a published version from the [prereleases](https://github.com/pettipol/ups-monitor-macos/releases)
-and follow the [archive verification steps](docs/SOURCE_RELEASE.md). At this
-checkpoint the published source preview is `0.1.0-preview.1`. The
-maintainer-attached `-source.tar.gz` asset has its own SHA-256 file. It contains
-source, not an installable app or a NUT driver. GitHub's automatically generated
-source ZIP/tar links are separate artifacts and do not share that checksum.
+For the current versioned download, use the [preview.5 source archive](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz)
+and its [SHA-256 file](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz.sha256),
+or choose an earlier version from the [prereleases](https://github.com/pettipol/ups-monitor-macos/releases).
+Follow the [archive verification steps](docs/SOURCE_RELEASE.md). The attached
+archive contains source, not an installable app, managed-reader runtime or NUT
+driver. GitHub's automatically generated source ZIP/tar links are separate
+artifacts and do not share that checksum.
 
 The continuous synthetic twin's [app capture](docs/images/continuous-synthetic-app.png) and [stopped medium-widget render](docs/images/continuous-synthetic-widget-stopped.png) are shown in the [visual evidence record](docs/SCREENSHOTS.md#continuous-synthetic-twin-app-and-widget-2026-11-28). The latter is offscreen; it is not a desktop extension screenshot.
 
@@ -173,7 +174,7 @@ It emits sanitized JSON with opaque process-local source IDs. It does not open U
 
 ## Project Status
 
-The candidate source version is `0.1.0-preview.4`. Hosted CI covers synthetic tests, release builds, plist checks and an ad-hoc signature check. The timed continuity simulation requires `UPS_CONTINUITY_SIM_ROOT` to point to a private writable directory and runs separately from the default CI. See the [CI record](docs/CI.md) for earlier runs, toolchain and skipped checks.
+The latest tagged source version is `0.1.0-preview.5` (build 4); no app binary is publicly available. Hosted CI covers synthetic tests, release builds, plist checks and an ad-hoc signature check. The timed continuity simulation requires `UPS_CONTINUITY_SIM_ROOT` to point to a private writable directory and runs separately from the default CI. See the [CI record](docs/CI.md) for earlier runs, toolchain and skipped checks.
 
 The [H16 trial](docs/COMPATIBILITY.md#smc1500i-continuous-app-and-widget) covers the signed local development app and its desktop widget. A downloadable app still requires a review of the components actually bundled, distribution signing, notarization and installation testing on an independent compatible Mac. See the [release checklist](docs/RELEASE_CHECKLIST.md).
 

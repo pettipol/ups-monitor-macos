@@ -1,8 +1,23 @@
-# UPS Monitor Mac preview.4 — User Manual
+# UPS Monitor Mac preview.5 — User Manual
 
-This manual covers preview.4, build 3. Check the [release assets](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.4) for available downloads. A disk image (`.dmg`) contains the app. A source archive contains code for developers. The bundled advanced reader requires Apple silicon and macOS 27 or later. See [tested hardware](COMPATIBILITY.md) and [privacy](PRIVACY_AUDIT.md).
+This manual describes the preview.5 source release, build 4. The [release page](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.5) provides the [source archive](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz) and its [SHA-256 file](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz.sha256). No installable app or DMG is publicly available. The archive is developer source; it does not contain a built app or the managed-reader runtime. See [tested hardware](COMPATIBILITY.md) and [privacy](PRIVACY_AUDIT.md).
 
-To install from a disk image, open the DMG in Finder, copy **UPS Monitor** into Applications, eject the image and open the installed copy. Add **UPS Monitor** from the desktop’s **Edit Widgets** gallery. Choose the medium size to see power and voltage.
+## What's new in preview.5 build 4
+
+The Details window adds **App status**, which identifies the selected reader and
+read state while the app is in Apple mode. In Managed mode, the session has its
+own status and Start/Stop controls. The small and medium widgets include a link
+to Details; opening that URL in the installed build brought the existing window
+forward. A normal click on an uncovered desktop widget has not been demonstrated.
+The widget also explains where to start advanced reading when Apple reports only
+basic values. These changes do not add hardware compatibility.
+
+![Medium widget with a synthetic Apple sample and instructions for advanced readings](images/widget-apple-basic-preview5-synthetic.png)
+
+If you have a separately built and signed app/widget package, install it by
+opening its DMG in Finder, copying **UPS Monitor** into Applications, ejecting
+the image and opening the installed copy. Then add **UPS Monitor** from the
+desktop’s **Edit Widgets** gallery. Preview.5 currently has no public DMG.
 
 ![Synthetic medium widget preview: estimated Wh and coverage](images/managed-energy-widget-synthetic.png)
 
@@ -41,7 +56,7 @@ use. See [the recorded trials](COMPATIBILITY.md#smc1500i-continuous-app-and-widg
 
 ## Reading the widget
 
-**Seeing charge and six “Not reported” values?** Look at the provider beside the model name. **Apple** means the latest sample came from macOS. In preview.4, choose the menu-bar icon → **Open details** → **Managed** → **Start operational session** for advanced readings on the tested UPS. **Stale capture** at 11 seconds means the sample exceeded the ten-second freshness threshold. **On line** describes mains power at that observation. The widget alone cannot establish whether the app is running now.
+**Seeing charge and six “Not reported” values?** Look at the provider beside the model name. **Apple** means the latest sample came from macOS. In an app build that includes the separately supplied managed reader, choose the menu-bar icon → **Open details** → **Managed** → **Start operational session** to request advanced readings. **11 sec ago** is the sample age calculated for the displayed WidgetKit entry; it can remain visible until the next redraw and is not a process heartbeat. **Captured** and **App status** show the sample time and read state. **On line** describes mains power at that observation. The widget alone cannot establish whether the app is running now.
 
 Add **UPS Monitor** from the macOS Notification Center widget gallery to the
 desktop. The extension reads the app's sanitized shared snapshot; it does not
@@ -123,10 +138,3 @@ For safety, v1 is read-only: it has no shutdown, self-test, calibration,
 buzzer, or UPS configuration command. Do not install or activate a daemon or
 driver as a troubleshooting shortcut. Consult [project scope](../README.md) and
 [release checks](RELEASE_CHECKLIST.md).
-## Widget changes in the preview.5 source
-
-Click anywhere on the small or medium widget to open the app’s details. Clicking again reuses the same window. In the app, **App status** shows the current reader and read state. A Managed session keeps its own Start, Stop and session status controls.
-
-When Apple supplies only basic data, the widget shows charge, the state at capture and where to start advanced reading. If Apple supplies some advanced measurements, the medium widget shows those values. An explicit error or a reported zero remains visible. The widget shows the time of its latest observation. Opening details leaves acquisition unchanged.
-
-![Medium widget with a synthetic Apple sample and instructions for advanced readings](images/widget-apple-basic-preview5-synthetic.png)

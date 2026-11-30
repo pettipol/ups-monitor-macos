@@ -40,17 +40,20 @@
             <div class="actions">
               <a
                 class="button"
-                href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.4"
-                >Esplora i sorgenti preview.4</a
+                href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz"
+                >Scarica i sorgenti preview.5</a
               ><a
                 class="button secondary"
+                href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.5"
+                >Note e checksum</a
+              ><a
                 href="https://github.com/pettipol/ups-monitor-macos/blob/main/docs/MANUALE_UTENTE.md"
                 >Leggi il manuale</a
               >
             </div>
             <p class="fine">
-              La pre-release attuale contiene i sorgenti. Il manuale descrive compilazione,
-              configurazione e uso dell’app.
+              La preview.5 build 4 contiene solo i sorgenti. Non c’è un’app o una DMG pubblica;
+              l’archivio non include un’app compilata né il runtime del lettore gestito.
             </p>
           </div>
           <figure>
@@ -126,8 +129,10 @@
               quando invecchiano; WidgetKit decide quando aggiornare la scrivania.
             </p>
             <p>
-              Nei sorgenti della preview.5 un clic su entrambi i formati apre i dettagli. Se macOS
-              riporta solo la carica, il widget indica dove avviare il lettore Managed.
+              La preview.5 build 4 collega entrambi i formati ai Dettagli. Nell’app installata è stato
+              verificato che l’apertura dell’URL porta in primo piano la finestra esistente; non è
+              stato dimostrato un normale clic su un widget desktop non coperto. Se macOS riporta solo
+              la carica, il widget indica dove avviare il lettore Managed.
             </p>
             <div class="sizes">
               <div>
@@ -169,9 +174,10 @@
           <h2>Stato e compatibilità</h2>
           <div class="status">
             <p>
-              <strong>0.1.0-preview.4</strong> migliora l’integrazione dell’energia usando gli istanti
-              delle osservazioni. L’energia resta una stima dai campioni di potenza attiva idonei;
-              l’accordo con un misuratore di riferimento non è verificato.
+              <strong>0.1.0-preview.5 build 4</strong> aggiunge il collegamento del widget ai Dettagli,
+              le indicazioni sui dati Apple di base e la riga <strong>App status</strong>. Non aggiunge
+              nuove dichiarazioni di compatibilità hardware. L’energia resta una stima dai campioni di
+              potenza attiva idonei; l’accordo con un misuratore di riferimento non è verificato.
             </p>
             <p>
               Un APC Smart-UPS C 1500 (SMC1500I) è stato osservato in prove hardware circoscritte, con
@@ -193,9 +199,12 @@
           <details>
             <summary>Posso scaricare un’app?</summary>
             <p>
-              La pre-release attuale contiene i sorgenti preview.4. Per compilare e configurare l’app,
-              consulta il manuale e le note della versione. Un collegamento a un pacchetto installabile
-              sarà aggiunto dopo la verifica della sua pubblicazione.
+              La preview.5 offre solo archivio sorgente e checksum. Non c’è un’app o una DMG pubblica
+              da installare. L’archivio contiene sorgenti per sviluppatori, non un’app compilata né il
+              runtime del lettore gestito. Consulta la
+              <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.5"
+                >pagina della versione</a
+              > e il manuale per i dettagli su compilazione e configurazione.
             </p>
           </details>
           <details>
@@ -240,6 +249,10 @@
           </p>
           <div class="actions">
             <a class="button" href="https://github.com/pettipol/ups-monitor-macos">Vai al progetto</a
+            ><a
+              class="button secondary"
+              href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz.sha256"
+              >SHA-256 dei sorgenti</a
             ><a
               class="button secondary"
               href="https://github.com/pettipol/ups-monitor-macos/blob/main/docs/MANUALE_UTENTE.md"

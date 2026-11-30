@@ -1,8 +1,25 @@
-# UPS Monitor Mac preview.4 — Manuale utente
+# UPS Monitor Mac preview.5 — Manuale utente
 
-Questo manuale si riferisce alla preview.4, build 3. La [pagina della versione](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.4) elenca i download disponibili. L’immagine disco (`.dmg`) contiene l’app. L’archivio sorgente contiene il codice per sviluppatori. Il lettore avanzato incluso nel pacchetto richiede Apple silicon e macOS 27 o successivo. Vedi [hardware collaudato](COMPATIBILITY.md) e [privacy](PRIVACY_AUDIT.md).
+Questo manuale descrive la release sorgente preview.5, build 4. La [pagina della versione](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.5) offre l’[archivio dei sorgenti](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz) e il relativo [file SHA-256](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz.sha256). Non è disponibile pubblicamente un’app installabile né una DMG. L’archivio contiene sorgenti per sviluppatori, non un’app compilata o il runtime del lettore gestito. Vedi [hardware collaudato](COMPATIBILITY.md) e [privacy](PRIVACY_AUDIT.md).
 
-Per installare da immagine disco, apri la DMG nel Finder, copia **UPS Monitor** in Applicazioni, espelli l’immagine e apri la copia installata. Sulla scrivania scegli **Modifica widget** e aggiungi **UPS Monitor**. Il formato medio mostra anche potenza e tensioni.
+## Novità della preview.5, build 4
+
+La finestra Dettagli aggiunge **App status**, che indica lettore selezionato e
+stato della lettura in modalità Apple. In modalità Managed, la sessione mostra
+i propri comandi Start/Stop e il proprio stato. I widget piccolo e medio
+contengono un collegamento ai dettagli: nell’app installata è stato verificato
+che l’apertura di quell’URL porta in primo piano la finestra esistente. Non è
+stato dimostrato un normale clic su un widget desktop non coperto da altre
+finestre. Se Apple riporta solo dati di base, il widget spiega dove avviare la
+lettura avanzata. Queste modifiche non aggiungono compatibilità hardware.
+
+![Widget medio con un campione Apple sintetico e le indicazioni per le letture avanzate](images/widget-apple-basic-preview5-synthetic.png)
+
+Se hai un pacchetto app/widget compilato e firmato separatamente, per installarlo
+apri la DMG nel Finder, copia **UPS Monitor** in Applicazioni, espelli
+l’immagine e apri la copia installata. Poi aggiungi **UPS Monitor** da
+**Modifica widget** sulla scrivania. Al momento la preview.5 non offre una DMG
+pubblica.
 
 ![Anteprima sintetica del widget medio: Wh stimate e copertura](images/managed-energy-widget-synthetic.png)
 
@@ -44,7 +61,7 @@ continuativo o con altri UPS. Vedi [prove registrate](COMPATIBILITY.md#smc1500i-
 
 ## Lettura del widget
 
-**Vedi la carica e sei campi «Not reported»?** Guarda il nome accanto al modello. **Apple** indica che l’ultimo campione arriva da macOS. Nella preview.4 scegli l’icona sulla barra dei menu → **Open details** → **Managed** → **Start operational session** per leggere le grandezze avanzate sull’UPS collaudato. **Stale capture** a 11 secondi significa che il campione ha superato la soglia di freschezza di dieci secondi. **On line** indica che l’UPS era alimentato dalla rete al momento della lettura. Per sapere se l’app sia aperta adesso, aprila dalla barra dei menu.
+**Vedi la carica e sei campi «Not reported»?** Guarda il nome accanto al modello. **Apple** indica che l’ultimo campione arriva da macOS. In una build che include il lettore gestito fornito separatamente, scegli l’icona sulla barra dei menu → **Open details** → **Managed** → **Start operational session** per richiedere letture avanzate. **11 sec ago** indica l’età calcolata per la voce WidgetKit visualizzata; può restare sullo schermo fino al successivo ridisegno e non è un heartbeat del processo. L’ora **Captured** e la finestra **App status** mostrano rispettivamente l’orario del campione e lo stato della lettura. **On line** descrive la rete elettrica al momento dell’osservazione. Il widget da solo non stabilisce se l’app sia aperta adesso.
 
 Aggiungi **UPS Monitor** al desktop dalla galleria dei widget del Centro
 Notifiche di macOS. L’estensione legge lo snapshot condiviso e filtrato dall’app;
@@ -131,10 +148,3 @@ Per sicurezza, v1 è in sola lettura: non offre comandi di spegnimento, test,
 calibrazione, cicalino o configurazione dell’UPS. Non installare o attivare
 daemon o driver come scorciatoia diagnostica. Consulta [ambito del progetto](../README.md)
 e [controlli di rilascio](RELEASE_CHECKLIST.md).
-## Novità del widget nei sorgenti della preview.5
-
-Fai clic in un punto qualsiasi del widget piccolo o medio per aprire i dettagli dell’app. Un secondo clic riporta davanti la stessa finestra. **App status** mostra il lettore selezionato e lo stato della lettura. Una sessione Managed ha i propri comandi Start e Stop e indica il suo stato.
-
-Se Apple fornisce solo dati di base, il widget mostra carica, stato al momento della lettura e indicazioni per avviare le letture avanzate. Se alcune misure avanzate sono presenti, il widget medio le mostra. Uno zero riportato e un errore esplicito mantengono le rispettive etichette. L’orario indica quando è stata osservata l’ultima misura. Aprire i dettagli lascia invariata l’acquisizione.
-
-![Widget medio con un campione Apple sintetico e le indicazioni per le letture avanzate](images/widget-apple-basic-preview5-synthetic.png)
