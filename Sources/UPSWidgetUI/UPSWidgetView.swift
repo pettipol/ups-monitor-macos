@@ -9,14 +9,16 @@ public struct UPSWidgetView: View {
     public let isMedium: Bool
     public let unavailableReason: String?
     public let isSyntheticFixture: Bool
+    public let usesLiveRelativeAge: Bool
 
     public init(payload: WidgetSnapshot?, date: Date, isMedium: Bool, unavailableReason: String? = nil,
-                isSyntheticFixture: Bool = false) {
+                isSyntheticFixture: Bool = false, usesLiveRelativeAge: Bool = false) {
         self.payload = payload
         self.date = date
         self.isMedium = isMedium
         self.unavailableReason = unavailableReason
         self.isSyntheticFixture = isSyntheticFixture
+        self.usesLiveRelativeAge = usesLiveRelativeAge
     }
 
     public var body: some View {
@@ -196,14 +198,23 @@ public struct UPSWidgetView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Spacer(minLength: 4)
-            Text(UPSWidgetPresentation.ageLabel(snapshot, date: date))
+            let ageText = captureAgeText(snapshot)
+            ageText
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .frame(maxWidth: 92, alignment: .trailing)
+                .accessibilityLabel("Capture age")
+                .accessibilityValue(ageText)
         }
         .font(.caption2)
         .foregroundStyle(.secondary)
         .monospacedDigit()
+    }
+
+    func captureAgeText(_ snapshot: MonitorSnapshot) -> Text {
+        usesLiveRelativeAge
+            ? Text(snapshot.capturedAt, style: .relative)
+            : Text(UPSWidgetPresentation.ageLabel(snapshot, date: date))
     }
 
     private func metricCell(_ title: String, id: MonitorMetricID, snapshot: MonitorSnapshot) -> some View {
