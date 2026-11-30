@@ -197,6 +197,7 @@ final class MonitorAppModel {
     @ObservationIgnored private let monotonicClock: MonitorCoordinator.MonotonicClock
     @ObservationIgnored private var energyTracker = MonitorEnergyTracker()
     @ObservationIgnored private var energyResetBoundary: (source: MonitorSource, capturedAt: Date)?
+    @ObservationIgnored private var lastOperationalEnergyTiming: (source: MonitorSource, timing: MonitorOperationalSampleTiming)?
     @ObservationIgnored private let historyDirectoryURL: URL?
     @ObservationIgnored private let observesWorkspace: Bool
     @ObservationIgnored private var stateTask: Task<Void, Never>?
@@ -448,7 +449,10 @@ final class MonitorAppModel {
                     let label = isManagedOperationalMode ? managedOperationalDisplayLabel
                         : isManagedNativeMode ? "Smart-UPS C 1500 · Native 120 s · Unqualified" : "Simulated UPS · Unqualified"
                     let read: MonitorCoordinator.ReadWithPresentation = {
-                        try await baseRead().map { MonitorReading(snapshot: $0.snapshot, presentationName: label) }
+                        try await baseRead().map {
+                            MonitorReading(snapshot: $0.snapshot, presentationName: label,
+                                           operationalSampleTiming: $0.operationalSampleTiming)
+                        }
                     }
                     try await replaceBackend(.supervisedSession, readWithPresentation: read)
                     guard managedSyntheticSession.state == .starting else {
@@ -799,7 +803,8 @@ final class MonitorAppModel {
         }
         let selectedState = state.sources.first { UPSMonitorFormatters.sourceKey(for: $0.snapshot) == selectedSourceKey }
         acquisitionSucceeded = selectedState?.freshness == .fresh
-        updateEnergy(receivedUptime: state.lastSuccessUptime)
+        updateEnergy(receivedUptime: state.lastSuccessUptime,
+                     operationalTiming: selectedState?.operationalSampleTiming)
         if state.storageFailure {
             operationMessage = "History storage unavailable"
         }
@@ -829,7 +834,8 @@ final class MonitorAppModel {
         }
     }
 
-    private func updateEnergy(receivedUptime: TimeInterval?) {
+    private func updateEnergy(receivedUptime: TimeInterval?,
+                              operationalTiming: MonitorOperationalSampleTiming? = nil) {
         guard !isSyntheticMode, (!isSupervisedSession || acceptsManagedOperationalEnergy), !stopped, !sleeping else {
             if isSupervisedSession {
                 energyTracker.reset()
@@ -840,6 +846,74 @@ final class MonitorAppModel {
         if let boundary = energyResetBoundary, let selected {
             if selected.source == boundary.source && selected.capturedAt <= boundary.capturedAt { return }
             energyResetBoundary = nil
+        }
+        if acceptsManagedOperationalEnergy {
+            guard let selected else {
+                energyTracker.pause()
+                lastOperationalEnergyTiming = nil
+                energyEstimates = energyTracker.summaries
+                return
+            }
+            if let trackedSource = energyTracker.summaries.first(where: { $0.source != nil })?.source,
+               trackedSource != selected.source {
+                resetEnergyState()
+            }
+            if let previous = lastOperationalEnergyTiming, previous.source != selected.source {
+                resetEnergyState()
+            }
+            guard let operationalTiming else {
+                energyTracker.pause()
+                lastOperationalEnergyTiming = nil
+                energyEstimates = energyTracker.summaries
+                return
+            }
+            guard acquisitionSucceeded, selected.status.quality == .available,
+                  !selected.status.flags.contains(.sourceOffline),
+                  selected.metrics.contains(where: {
+                      $0.id == .upsRealPower && $0.unit == .watts && $0.quality == .available
+                          && ($0.value.map { $0.isFinite && $0 >= 0 } ?? false)
+                  }) else {
+                energyTracker.pause()
+                lastOperationalEnergyTiming = nil
+                energyEstimates = energyTracker.summaries
+                return
+            }
+            if let previous = lastOperationalEnergyTiming?.timing {
+                if operationalTiming.sequence == previous.sequence {
+                    if operationalTiming == previous { return }
+                    energyTracker.pause()
+                    energyEstimates = energyTracker.summaries
+                    return
+                }
+                let sequenceAdvance = operationalTiming.sequence.subtractingReportingOverflow(previous.sequence)
+                let slotAdvance = operationalTiming.slot.subtractingReportingOverflow(previous.slot)
+                guard !sequenceAdvance.overflow, !slotAdvance.overflow,
+                      sequenceAdvance.partialValue > 0, slotAdvance.partialValue >= 0,
+                      operationalTiming.elapsedMilliseconds > previous.elapsedMilliseconds else {
+                    energyTracker.pause()
+                    energyEstimates = energyTracker.summaries
+                    return
+                }
+                let contiguous = sequenceAdvance.partialValue == 1
+                    && slotAdvance.partialValue == 1
+                    && operationalTiming.missedSlots == previous.missedSlots
+                if !contiguous { energyTracker.pause() }
+            }
+            guard let observedElapsed = operationalTiming.upsRealPowerObservedElapsedMilliseconds,
+                  let observedAt = operationalTiming.upsRealPowerObservedAt,
+                  observedAt <= now, now.timeIntervalSince(observedAt) <= 10 else {
+                energyTracker.pause()
+                lastOperationalEnergyTiming = nil
+                energyEstimates = energyTracker.summaries
+                return
+            }
+            lastOperationalEnergyTiming = (selected.source, operationalTiming)
+            let energySnapshot = MonitorSnapshot(source: selected.source, capturedAt: observedAt,
+                                                 status: selected.status, metrics: selected.metrics)
+            energyTracker.observe(snapshot: energySnapshot, acquisitionSucceeded: acquisitionSucceeded,
+                                  now: now, monotonicSeconds: Double(observedElapsed) / 1_000)
+            energyEstimates = energyTracker.summaries
+            return
         }
         energyTracker.observe(snapshot: selected, acquisitionSucceeded: acquisitionSucceeded,
                               now: now, monotonicSeconds: receivedUptime ?? .nan)
@@ -860,6 +934,7 @@ final class MonitorAppModel {
     private func resetEnergyState() {
         energyTracker.reset()
         energyResetBoundary = nil
+        lastOperationalEnergyTiming = nil
         energyEstimates = energyTracker.summaries
     }
 
@@ -1072,8 +1147,10 @@ final class MonitorAppModel {
     nonisolated static func makeOperationalSessionRead(_ directoryURL: URL) async throws -> MonitorCoordinator.ReadWithPresentation {
         let reader = try await NUTOperationalSampleReader.connect(directoryURL: directoryURL)
         return {
-            try await reader.read().map {
-                MonitorReading(snapshot: $0, presentationName: "Smart-UPS C 1500 · Operational · Unqualified · macOS 27+ arm64")
+            try await reader.readWithTiming().map { reading in
+                MonitorReading(snapshot: reading.snapshot,
+                               presentationName: "Smart-UPS C 1500 · Operational · Unqualified · macOS 27+ arm64",
+                               operationalSampleTiming: reading.operationalSampleTiming)
             }
         }
     }

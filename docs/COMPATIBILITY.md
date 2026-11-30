@@ -5,6 +5,7 @@ not promise support beyond the evidence recorded here.
 
 | Area | Evidence | Status / limit |
 |---|---|---|
+| H17 managed app, preview.3 build 2 (2026-11-30) | Two normal-app Start/Stop sessions produced 10 and 6 valid samples. Both readers exited with code 0, released USB and closed both streams. The app quit. The medium desktop widget showed retained readings, estimated Wh, coverage and stale state. | Energy in this build used the app polling clock. Preview.4 corrects that calculation. The hardware trial was bounded to one SMC1500I and the two sessions described below. |
 | H16 continuous app on SMC1500I (2026-11-30) | 722 consecutive samples over 3,603 seconds, zero missed slots. The signed app and its installed medium desktop widget displayed measurements. The widget subsequently showed **Stopped · stale · On line**. | The Stop request reached the reader. It released USB and exited with code 1 and `guard_error`. The app showed **Read failed** and quit normally. Clean Stop and routine operation remain open. [Details](#smc1500i-continuous-app-and-widget). |
 | H15 bounded terminal trial, candidate E117, SMC1500I (2026-11-28) | Eight fresh samples were observed during 35 seconds of capture. Stop was requested while active and returned code 0; owned resources were released. | Terminal evidence for this candidate and run only. It does not demonstrate continuous monitoring, GUI or widget behavior, or a distributable binary. |
 | Continuous synthetic twin app session (2026-11-28) | The signed twin app started a synthetic operational fixture, displayed 21 samples over 100 seconds, completed Stop and published `stopped` to the shared store. A separate second startup quit normally while acquisition was active. | Synthetic lifecycle evidence for this candidate only. It does not qualify the UPS, hardware reader, daily use, or the installed widget. The separately recorded H15 trial above was a bounded physical-device terminal run, not this continuous app session. See [screenshots](SCREENSHOTS.md#continuous-synthetic-twin-app-and-widget-2026-11-28). |
@@ -28,7 +29,7 @@ not promise support beyond the evidence recorded here.
 | Widget extension | E58 observed an earlier stopped fixture. On 2026-11-06 the system-hosted E70 medium widget was identified on the desktop. It displayed the ordinary fixture at 74%, estimated runtime 35 min, derived 180 W and 215 VA. Following normal Quit it displayed **Stopped · stale · On line** and retained the readings. On 2026-11-28 a medium offscreen render used the shared stopped data from the synthetic twin run. | E70 first showed **Shared data unavailable**. The live widget still displayed an older capture immediately after an app refresh. The separately supervised E70 app timed out before managed acquisition started. The current desktop extension was not identified during the 2026-11-28 trial; its image is only an offscreen render. Freshness during managed collection, installed-widget updates, its Stop button, and real-device behavior remain open. See [visual evidence](SCREENSHOTS.md). |
 | Offscreen visual probe | Eight synthetic widget/menu/energy component canvases rendered locally with ImageRenderer | Partial raster review only. Progress controls are placeholders; the ordinary/accessibility-requested pair was pixel-identical. No installed-widget, enlarged-text or VoiceOver qualification. |
 | Earlier production UI and history | On 2026-10-11, a production-mode app session showed fresh native UPS data; manual refresh, history controls, short exports and normal quit/reopen were observed. | These historical checks do not establish current compatibility, driver behavior, full UI coverage, VoiceOver support or daily-use qualification. |
-| Energy estimates | Synthetic active-watt integration and host tests passed. A synthetic app window showed Wh, coverage and gaps. H09 provided data for deriving UPS watts. | Real-session Wh coverage and comparison with a reference energy meter remain unverified. |
+| Energy estimates | Preview.4 replayed both H17 recordings through the operational reader, app and widget store. Wh and coverage matched an independent integration based on the time of each active-power observation. Tests included a skipped sample, a missing slot and a duplicate after a read error. | Wh are estimated from driver-derived watts. Accuracy against a reference energy meter has not been measured. |
 
 ## SMC1500I continuous app and widget
 
@@ -52,12 +53,37 @@ The app displayed **Read failed**. The same desktop widget retained the last
 capture and displayed **Stopped · stale · On line**. That label denotes an ended
 feed and the mains status of the saved sample. Its retained snapshot matched
 sample 721, one behind the final feed sample. It does not distinguish a reader
-error from a successful Stop. This one-hour trial leaves clean Stop open.
+error from a successful Stop. This one-hour H16 trial left clean Stop open.
+H17 below records a later clean Stop on preview.3 build 2; it does not change
+H16's outcome.
+
+## H17 managed app result, preview.3 build 2
+
+On 2026-11-30, the app was already open normally with Managed selected. Two
+Start/Stop cycles collected 10 and 6 valid readings. Both Stops completed
+cleanly: the reader exited with code 0, released USB and closed both output
+streams. The app then Quit normally.
+
+Feed-recalculated energy coverage was 43.535 seconds and 22.987 seconds. Because
+app polling did not align with those feed samples, the app showed only 20.628
+seconds and 5.245 seconds of coverage. The app displayed an estimated Wh value,
+and the medium desktop widget showed the matching estimate after an asynchronous
+refresh, alongside the retained readings, coverage time and stale state. The
+private widget snapshot contained current-session samples. This bounded result
+does not qualify another Mac, 24/7 use, energy-meter accuracy or a distributable
+build.
+
+Preview.4 uses the time of each active-power observation. Replaying the two
+recordings through the app recovered 43.408 and 22.863 seconds of power
+coverage, respectively. Independent integration of the same power observations
+agreed for every accepted interval. The native reader is unchanged. This
+verification replayed the captured data offline.
 
 The runtime is an estimate reported by the UPS. The reader derives W and VA from
 separate load fractions and nominal ratings. The two temperature labels share
-one descriptor. The managed session disables in-app energy integration, history
-and alerts. The public screenshot gallery uses synthetic data.
+one descriptor. The earlier H16 build disabled in-app energy integration.
+Managed sessions keep history and alerts disabled. The public screenshot gallery
+uses synthetic data.
 
 ## Interpreting earlier trials
 

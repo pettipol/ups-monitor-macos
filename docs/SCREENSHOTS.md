@@ -12,7 +12,12 @@ These are original project artifacts, not
 marketing mockups. All displayed readings are **synthetic fixtures**, not
 measurements from a connected UPS.
 
-No installed-widget screenshot has been exported. On 2026-11-04, the
+During the November 30 hardware trial, the installed medium desktop widget
+displayed the last reading, estimated Wh, covered time and stale state after
+Stop. The captured image contains private measurements. The public illustrations
+use synthetic inputs. [Hardware trial](COMPATIBILITY.md#h17-managed-app-result-preview3-build-2).
+
+On 2026-11-04, the
 system-hosted synthetic widget from the earlier E57/E58 candidate was visually
 observed inline in small and medium sizes after Stop; its values came from that
 fixture and no image file was saved. The E61 widget was not observed during the

@@ -32,6 +32,27 @@ and a new outer build. The current reader build targets Apple silicon and
 macOS 27. [Apple Developer ID](https://developer.apple.com/developer-id/) ·
 [Apple notarization guide](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
 
+For a recipient-side check on the second Mac, first compare the release ZIP
+with its published digest, then extract it with Finder's Archive Utility:
+
+```sh
+ZIP="/path/to/UPS-Monitor.zip"
+EXPECTED_SHA256="<published-64-character-sha256>"
+printf '%s  %s\n' "$EXPECTED_SHA256" "$ZIP" | shasum -a 256 -c -
+bash scripts/verify-distribution-app.sh "/path/to/UPS Monitor.app"
+```
+
+The script accepts only the already extracted app. It performs deep strict
+signature verification and checks the four project code objects (app, widget,
+helper and reader) for a trusted Developer ID Application certificate, the
+hardened runtime and the same team identifier. Apple Development, ad-hoc or
+unsigned root signatures fail before the notary-ticket and Gatekeeper checks.
+The script does not verify the ZIP digest, install or launch the app, inspect
+UPS hardware, or change security settings. Its PASS covers static signatures,
+the stapled ticket and Gatekeeper assessment; it does not replace opening the
+release through Finder and checking Start, Stop and the widget as described
+above.
+
 The [E122 recipient addendum](source-delivery/e122-first-io-2026-11-21/START_HERE.md)
 pairs the current public build sources with the corrected first-IO source
 companion and the private package's recorded identities. It includes the

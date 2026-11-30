@@ -9,6 +9,62 @@ import UPSWidgetBridge
 
 @MainActor
 final class ManagedOperationalEnergyTests: XCTestCase {
+    func testOperationalEnergyUsesObservedWTimeAndBreaksOnSequenceGapOrRegression() async throws {
+        let fixture = try ManagedEnergyFixture()
+        defer { fixture.remove() }
+        let process = ManagedEnergyProcess()
+        let controller = ManagedSyntheticSessionController(root: { fixture.sessionsRoot }, makeProcess: { process })
+        fixture.setOperationalTiming(sequence: 1, slot: 0, missedSlots: 0,
+                                     elapsedMilliseconds: 4_200, powerObservedMilliseconds: 4_200)
+        fixture.advance(by: 5.24)
+        let model = makeModel(fixture: fixture, controller: controller, sessionID: "energy-source-timing")
+
+        await model.startManagedSession()
+        await waitUntil { model.energyEstimates.count > 1 && model.energyEstimates[1].state == .collecting }
+
+        fixture.advance(by: 5.24)
+        fixture.setOperationalTiming(sequence: 2, slot: 1, missedSlots: 0,
+                                     elapsedMilliseconds: 8_400, powerObservedMilliseconds: 8_400)
+        model.refresh()
+        await waitUntil { model.selected?.capturedAt == fixture.date }
+        XCTAssertEqual(try upsEstimate(model).coveredDurationSeconds, 4.2, accuracy: 1e-9,
+                       "Energy coverage follows the 4.2 s source interval, not the 5.24 s app poll")
+
+        fixture.advance(by: 5.24)
+        fixture.setOperationalTiming(sequence: 3, slot: 2, missedSlots: 0,
+                                     elapsedMilliseconds: 14_600, powerObservedMilliseconds: 14_600)
+        model.refresh()
+        await waitUntil { model.selected?.capturedAt == fixture.date }
+        XCTAssertEqual(try upsEstimate(model).coveredDurationSeconds, 10.4, accuracy: 1e-9,
+                       "The next interval follows the 6.2 s observed source interval")
+        XCTAssertEqual(try XCTUnwrap(upsEstimate(model).energyWh), 10.4, accuracy: 1e-9)
+
+        fixture.advance(by: 5.24)
+        fixture.setOperationalTiming(sequence: 5, slot: 4, missedSlots: 0,
+                                     elapsedMilliseconds: 20_000, powerObservedMilliseconds: 20_000)
+        model.refresh()
+        await waitUntil { model.selected?.capturedAt == fixture.date }
+        XCTAssertEqual(try upsEstimate(model).coveredDurationSeconds, 10.4, accuracy: 1e-9,
+                       "A skipped sample sequence must not add the intervening interval")
+
+        fixture.advance(by: 5.24)
+        fixture.setOperationalTiming(sequence: 6, slot: 5, missedSlots: 0,
+                                     elapsedMilliseconds: 25_000, powerObservedMilliseconds: 25_000)
+        model.refresh()
+        await waitUntil { model.selected?.capturedAt == fixture.date }
+        XCTAssertEqual(try upsEstimate(model).coveredDurationSeconds, 15.4, accuracy: 1e-9)
+
+        fixture.advance(by: 5.24)
+        fixture.setOperationalTiming(sequence: 4, slot: 3, missedSlots: 0,
+                                     elapsedMilliseconds: 16_000, powerObservedMilliseconds: 16_000)
+        model.refresh()
+        await waitUntil { model.selected?.capturedAt == fixture.date }
+        XCTAssertEqual(try upsEstimate(model).coveredDurationSeconds, 15.4, accuracy: 1e-9,
+                       "A regressing sequence is rejected and contributes no coverage")
+        await model.stopManagedSession()
+        await model.stop()
+    }
+
     func testFreshOperationalSamplesAccumulateAndGapAddsNoCoverage() async throws {
         let fixture = try ManagedEnergyFixture()
         defer { fixture.remove() }
@@ -44,19 +100,19 @@ final class ManagedOperationalEnergyTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(upsEstimate(model).energyWh), 5, accuracy: 1e-9)
         XCTAssertEqual(try upsEstimate(model).gapOrBreakCount, 1)
 
-        fixture.advance(by: 2)
+        fixture.advance(by: 4)
         model.refresh()
-        await waitUntil { model.energyEstimates.count > 1 && model.energyEstimates[1].coveredDurationSeconds == 7 }
-        XCTAssertEqual(try XCTUnwrap(upsEstimate(model).energyWh), 7, accuracy: 1e-9)
+        await waitUntil { model.energyEstimates.count > 1 && model.energyEstimates[1].coveredDurationSeconds == 10 }
+        XCTAssertEqual(try XCTUnwrap(upsEstimate(model).energyWh), 10, accuracy: 1e-9)
         await model.stopManagedSession()
         XCTAssertEqual(try upsEstimate(model).state, .paused)
-        XCTAssertEqual(try XCTUnwrap(upsEstimate(model).energyWh), 7, accuracy: 1e-9)
-        XCTAssertEqual(try upsEstimate(model).coveredDurationSeconds, 7)
+        XCTAssertEqual(try XCTUnwrap(upsEstimate(model).energyWh), 10, accuracy: 1e-9)
+        XCTAssertEqual(try upsEstimate(model).coveredDurationSeconds, 10)
         XCTAssertFalse(model.canExportEnergy)
-        await waitForWidgetEnergy(widgetStore, energyWh: 7, coverageSeconds: 7, now: fixture.date)
+        await waitForWidgetEnergy(widgetStore, energyWh: 10, coverageSeconds: 10, now: fixture.date)
         let stoppedWidgetValue = try await widgetStore.read(now: fixture.date)
         let stoppedWidget = try XCTUnwrap(stoppedWidgetValue)
-        XCTAssertEqual(stoppedWidget.estimatedEnergyWh, 7)
+        XCTAssertEqual(stoppedWidget.estimatedEnergyWh, 10)
         await model.stop()
     }
 
@@ -94,7 +150,12 @@ final class ManagedOperationalEnergyTests: XCTestCase {
                            widgetPublisher: WidgetSnapshotPublisher? = nil,
                            sessionID: String = "energy-session-one") -> MonitorAppModel {
         let reader: @Sendable (URL) async throws -> MonitorCoordinator.ReadWithPresentation = { _ in
-            { fixture.read(sessionID: sessionID).map { MonitorReading(snapshot: $0) } }
+            {
+                let timing = fixture.operationalTiming
+                return fixture.read(sessionID: sessionID).map {
+                    MonitorReading(snapshot: $0, operationalSampleTiming: timing)
+                }
+            }
         }
         let start: @MainActor (ManagedSyntheticSessionController) throws -> URL = { target in
             try target.start(profile: ManagedRuntimeProfile.operational) { _, launchID in
@@ -143,6 +204,7 @@ private final class ManagedEnergyFixture: @unchecked Sendable {
     private let origin = Date(timeIntervalSince1970: 1_800_000_000)
     let container: URL
     let sessionsRoot: URL
+    private var timingOverride: MonitorOperationalSampleTiming?
     var root: URL { container }
 
     init() throws {
@@ -154,6 +216,27 @@ private final class ManagedEnergyFixture: @unchecked Sendable {
 
     var uptime: TimeInterval { lock.withLock { monotonic } }
     var date: Date { origin.addingTimeInterval(uptime - 100) }
+    var operationalTiming: MonitorOperationalSampleTiming {
+        lock.withLock {
+            if let timingOverride { return timingOverride }
+            let elapsed = max(0, Int(((monotonic - 100) / 5).rounded(.down)) * 5_000)
+            let slot = elapsed / 5_000
+            return MonitorOperationalSampleTiming(sequence: slot + 1, slot: slot, missedSlots: 0,
+                                                 elapsedMilliseconds: elapsed,
+                                                 upsRealPowerObservedElapsedMilliseconds: elapsed,
+                                                 upsRealPowerObservedAt: origin.addingTimeInterval(Double(elapsed) / 1_000))!
+        }
+    }
+    func setOperationalTiming(sequence: Int, slot: Int, missedSlots: Int,
+                               elapsedMilliseconds: Int, powerObservedMilliseconds: Int) {
+        lock.withLock {
+            timingOverride = MonitorOperationalSampleTiming(
+                sequence: sequence, slot: slot, missedSlots: missedSlots,
+                elapsedMilliseconds: elapsedMilliseconds,
+                upsRealPowerObservedElapsedMilliseconds: powerObservedMilliseconds,
+                upsRealPowerObservedAt: origin.addingTimeInterval(Double(powerObservedMilliseconds) / 1_000))!
+        }
+    }
     func advance(by amount: TimeInterval) { lock.withLock { monotonic += amount } }
 
     func read(sessionID: String) -> [MonitorSnapshot] {

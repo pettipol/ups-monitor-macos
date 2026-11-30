@@ -23,13 +23,16 @@ public struct MonitorSourceState: Equatable, Sendable {
     public let snapshot: MonitorSnapshot
     public let freshness: SnapshotFreshness
     public let presentationName: String?
+    public let operationalSampleTiming: MonitorOperationalSampleTiming?
 
     public init(source: MonitorSource, snapshot: MonitorSnapshot, freshness: SnapshotFreshness,
-                presentationName: String? = nil) {
+                presentationName: String? = nil,
+                operationalSampleTiming: MonitorOperationalSampleTiming? = nil) {
         self.source = source
         self.snapshot = snapshot
         self.freshness = freshness
         self.presentationName = PowerSourcePresentation.name(presentationName)
+        self.operationalSampleTiming = operationalSampleTiming
     }
 }
 
@@ -74,10 +77,46 @@ public enum MonitorCoordinatorConfigurationError: Error, Equatable {
 public struct MonitorReading: Equatable, Sendable {
     public let snapshot: MonitorSnapshot
     public let presentationName: String?
+    public let operationalSampleTiming: MonitorOperationalSampleTiming?
 
-    public init(snapshot: MonitorSnapshot, presentationName: String? = nil) {
+    public init(snapshot: MonitorSnapshot, presentationName: String? = nil,
+                operationalSampleTiming: MonitorOperationalSampleTiming? = nil) {
         self.snapshot = snapshot
         self.presentationName = PowerSourcePresentation.name(presentationName)
+        self.operationalSampleTiming = operationalSampleTiming
+    }
+}
+
+/// Sequence and source-clock timing for a managed operational sample.
+public struct MonitorOperationalSampleTiming: Equatable, Sendable {
+    public let sequence: Int
+    public let slot: Int
+    public let missedSlots: Int
+    public let elapsedMilliseconds: Int
+    public let upsRealPowerObservedElapsedMilliseconds: Int?
+    public let upsRealPowerObservedAt: Date?
+
+    public init?(sequence: Int, slot: Int, missedSlots: Int, elapsedMilliseconds: Int,
+                 upsRealPowerObservedElapsedMilliseconds: Int?, upsRealPowerObservedAt: Date?) {
+        let maximumSafeInteger = 9_007_199_254_740_991
+        let slotCount = slot.addingReportingOverflow(1)
+        let sequenceAndMisses = sequence.addingReportingOverflow(missedSlots)
+        guard sequence > 0, slot >= 0, missedSlots >= 0, elapsedMilliseconds >= 0,
+              sequence <= maximumSafeInteger, slot <= maximumSafeInteger,
+              missedSlots <= maximumSafeInteger, elapsedMilliseconds <= maximumSafeInteger,
+              slotCount.partialValue == sequenceAndMisses.partialValue,
+              !slotCount.overflow, !sequenceAndMisses.overflow,
+              slot == elapsedMilliseconds / 5_000,
+              (upsRealPowerObservedElapsedMilliseconds == nil) == (upsRealPowerObservedAt == nil),
+              upsRealPowerObservedElapsedMilliseconds.map({ 0...elapsedMilliseconds ~= $0 }) ?? true,
+              upsRealPowerObservedElapsedMilliseconds.map({ $0 <= maximumSafeInteger }) ?? true,
+              upsRealPowerObservedAt.map({ $0.timeIntervalSince1970.isFinite }) ?? true else { return nil }
+        self.sequence = sequence
+        self.slot = slot
+        self.missedSlots = missedSlots
+        self.elapsedMilliseconds = elapsedMilliseconds
+        self.upsRealPowerObservedElapsedMilliseconds = upsRealPowerObservedElapsedMilliseconds
+        self.upsRealPowerObservedAt = upsRealPowerObservedAt
     }
 }
 
@@ -282,7 +321,8 @@ public actor MonitorCoordinator {
                     maximumAge: maximumAge,
                     acquisitionSucceeded: acquisitionSucceeded
                 ),
-                presentationName: reading.presentationName
+                presentationName: reading.presentationName,
+                operationalSampleTiming: reading.operationalSampleTiming
             )
         }
         return MonitorCoordinatorState(

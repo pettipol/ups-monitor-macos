@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.0-preview.4] - Source preview
+
+- Use the USB reader's observation times for managed energy estimates. The app and widget report the elapsed time covered by valid power readings.
+- Two short sessions on one APC SMC1500I verified normal Start, clean Stop, restart and Quit in preview.3. Each Stop released USB. The installed medium widget displayed the retained session estimate and its stale state.
+- App and widget use bundle build 3. The hardware trial exercised build 2. Both local builds use the same advanced reader.
+
 ## [0.1.0-preview.3] - Source preview
 
 - Added a cooperative Stop profile for the managed USB reader. A private pipe carries the ordinary Stop request. Failed and short HID writes remain visible as read errors. The packager checks the signed reader against its audited unsigned build and the matching runtime sources.

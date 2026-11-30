@@ -71,10 +71,11 @@ Scegli il percorso in base a ciò che vuoi osservare:
    `--synthetic-preview`. Questa modalità mostra fixture e non legge hardware.
    Per il widget simulato, scegli **UPS Monitor Synthetic Test**; il widget
    normale è **UPS Monitor**, nel formato medio.
-3. **Candidata di sviluppo continua.** Apri la preview.3 dal Finder, scegli
+3. **Candidata di sviluppo continua.** Apri la preview.4 dal Finder, scegli
    **Managed** nella finestra e premi **Start operational session**. Il lettore
    USB deve essere incluso nella build. L’app mostra la potenza attiva e stima
-   l’energia in Wh indicando quanto tempo coprono i campioni. Il widget medio
+   l’energia in Wh usando gli istanti in cui il lettore ha osservato la potenza.
+   La durata indica quanto tempo coprono le coppie di campioni accettate. Il widget medio
    espone la stima quando è disponibile. **Stop session** conserva il totale
    della sessione. Dopo la conferma di chiusura puoi premere di nuovo Start
    nella stessa finestra. Scegli **Apple** per tornare alle letture di macOS.
