@@ -1,0 +1,125 @@
+# UPS Monitor Mac preview.4 — User Manual
+
+This manual covers preview.4, build 3. Check the [release assets](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.4) for available downloads. A disk image (`.dmg`) contains the app. A source archive contains code for developers. The bundled advanced reader requires Apple silicon and macOS 27 or later. See [tested hardware](COMPATIBILITY.md) and [privacy](PRIVACY_AUDIT.md).
+
+To install from a disk image, open the DMG in Finder, copy **UPS Monitor** into Applications, eject the image and open the installed copy. Add **UPS Monitor** from the desktop’s **Edit Widgets** gallery. Choose the medium size to see power and voltage.
+
+![Synthetic medium widget preview: estimated Wh and coverage](images/managed-energy-widget-synthetic.png)
+
+This illustration is synthetic. It demonstrates layout and labels, not live
+UPS readings or the currently installed widget. More [synthetic screenshots](SCREENSHOTS.md).
+
+## First launch and ordinary monitoring
+
+Open the locally installed **UPS Monitor** app from Finder or Applications.
+Ordinary launch selects the **Apple** power-source reader and observes macOS
+power sources. Select a UPS from the menu-bar popover; use **Open details** to open
+the full window. Status and **Captured** time describe the selected source's
+latest observation. The popover includes **Quit UPS Monitor**.
+
+Apple's system interface reports only the metrics it provides for a device.
+Charge and battery voltage have been observed on an Apple UPS path; runtime,
+load, input/output AC voltage, current, temperature, and power may be absent.
+Missing values are shown as **Not reported** (or another explicit quality
+label), never as zero. A missing metric does not mean zero load or zero energy.
+
+## Starting an advanced reading
+
+In an app that includes the bundled reader, select **Managed** in the details window. The status is **idle** until
+you explicitly select **Start operational session**. Acquisition begins only
+after that click. To finish it, select **Stop session**. Stop asks the reader to
+finish and release its connection; it sends no UPS control command. Wait for
+cleanup confirmation before starting again; a new Start makes a fresh session.
+Choose **Apple** to return to the native macOS source view.
+
+If the window says **Managed reader unavailable**, the required helper or release
+pin is missing from this app bundle. A normal source build does not provide this
+reader. Selecting Managed does not prove that collection has started. The
+managed USB path is experimental and has only bounded evidence on one APC
+Smart-UPS C 1500 (SMC1500I); it is not qualified for routine, 24/7, or other UPS
+use. See [the recorded trials](COMPATIBILITY.md#smc1500i-continuous-app-and-widget).
+
+## Reading the widget
+
+**Seeing charge and six “Not reported” values?** Look at the provider beside the model name. **Apple** means the latest sample came from macOS. In preview.4, choose the menu-bar icon → **Open details** → **Managed** → **Start operational session** for advanced readings on the tested UPS. **Stale capture** at 11 seconds means the sample exceeded the ten-second freshness threshold. **On line** describes mains power at that observation. The widget alone cannot establish whether the app is running now.
+
+Add **UPS Monitor** from the macOS Notification Center widget gallery to the
+desktop. The extension reads the app's sanitized shared snapshot; it does not
+query the UPS itself. The small widget shows the source/provider header,
+battery **Charge**, charge bar when available, online/on-battery/unknown status,
+capture time and age. The medium widget adds **Runtime**, **Load**, **Real power**,
+**Input voltage**, **Output voltage**, and **Apparent power**; it also shows
+estimated energy and covered time when the active managed session supplies
+them. Values unavailable from the selected source remain explicitly unavailable.
+Metric provenance may say **driver-derived**: in the managed reader, W and VA
+are derived from load fractions and nominal ratings, not measured by an energy
+meter.
+
+The app's installed medium desktop widget was observed during a bounded local
+trial; public images are synthetic and offscreen previews are not proof of
+WidgetKit installation. WidgetKit refresh timing is independent of the app's
+polling interval, so a widget can briefly show an older capture after refresh.
+
+After Stop, the widget can retain its latest snapshot and label it
+**Stopped · stale · On line**. This means collection ended, the sample is stale,
+and the saved sample reported mains power. It does not mean monitoring is still
+running, nor does the saved line state certify the UPS's current state. **Read
+failed** is a distinct app acquisition error. Without a saved snapshot, the
+widget may show **Monitoring stopped**, **Read failed**, **No UPS detected**, or
+**Widget data unavailable**.
+
+## Energy and history
+
+In an eligible managed session, the app integrates accepted active-power
+observations into **estimated Wh**. Coverage is the time between accepted
+observations; gaps do not add energy or covered time. The medium widget displays
+the estimate and coverage when available. Stop retains the completed session's
+estimate; a new session starts a new estimate. The estimate is not a meter
+reading, bill, complete household consumption, or proof of continuous use.
+Input and UPS channels are separate; **UPS** is not a physical output-location
+measurement. Missing power or insufficient coverage yields **Energy not
+available**, not `0 Wh`. Details: [energy UI contract](ENERGY_UI.md).
+
+Managed sessions keep the standard history browser and alerts disabled. In the
+ordinary app, history recording is opt-in via **Record history**; turning it off
+stops new recording but does not erase existing history. History and exports
+remain local and user initiated. See [privacy and storage](PRIVACY_AUDIT.md).
+
+## Compatibility, privacy, and accessibility
+
+The regular app uses Apple's power-source API. The experimental managed USB
+reader is a separate, explicitly started path. Evidence for one build and one
+device does not qualify another Mac, UPS, driver, long-duration monitoring, or
+distribution. The source declares a macOS 14+ UI target, but that declaration is
+not proof that every reader works on that minimum; the recorded managed reader
+requires macOS 27+ and arm64. Intel execution is not qualified. Check the current
+[compatibility table](COMPATIBILITY.md) before relying on a path.
+
+No account or cloud service is required. History is off by default and stored
+locally when enabled. A configured App Group shares a selected snapshot with
+the widget even when history is off. Avoid sharing the Mac account with people
+who should not see those readings. User-created exports can contain timestamps
+and session-correlated identifiers. Deleting rows is not a guarantee of physical
+erasure from backups or filesystem snapshots.
+
+The app exposes labels for charge and widget metrics, and energy rows have a
+combined accessibility description. Full VoiceOver, enlarged-text behavior,
+and all interactive controls have not been comprehensively qualified; report
+issues with the macOS version, app build, view, and steps to reproduce.
+
+## Troubleshooting
+
+| What you see | What to check |
+|---|---|
+| **Not reported** | The selected source did not provide that metric. Keep it unknown; do not infer zero. |
+| **Stale capture** or old capture time | Check the app is open and selected source is available. WidgetKit updates on its own schedule. |
+| **Stopped · stale** | Managed collection ended. Start a new session only after cleanup is confirmed. |
+| **Read failed** | Collection failed. Do not interpret the last sample as current; return to Apple mode or quit normally and inspect the recorded compatibility limits. |
+| **Managed reader unavailable** | This app bundle lacks its admitted helper or release pin; use Apple mode. |
+| **Widget data unavailable** | Open the app and allow its next publication; verify that this installed build includes its matching widget and sharing configuration. |
+| No compatible readings | Confirm the macOS source recognizes the UPS. The public source preview alone does not install a USB driver or qualify a device. |
+
+For safety, v1 is read-only: it has no shutdown, self-test, calibration,
+buzzer, or UPS configuration command. Do not install or activate a daemon or
+driver as a troubleshooting shortcut. Consult [project scope](../README.md) and
+[release checks](RELEASE_CHECKLIST.md).
