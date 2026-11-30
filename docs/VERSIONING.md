@@ -1,7 +1,7 @@
 # Versioning
 
 `VERSION` is the canonical SemVer identifier for the source tree. The current
-`0.1.0-preview.2` identifies a prerelease source preview, not an app release
+`0.1.0-preview.3` identifies a prerelease source preview, not an app release
 or a claim that hardware, interactive UI or widget installation is qualified.
 No Git tag or release is implied by this file. A source tag/release identifies
 source only; it does not imply a signed app, hardware qualification, or a
@@ -10,8 +10,8 @@ records published tags and artifacts separately from this version metadata.
 
 Apple requires `CFBundleShortVersionString` to contain three numeric
 components ([bundle version documentation](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundleshortversionstring)),
-so the app and widget keep `0.1.0` there. Their numeric build version remains
-`1`. Both bundles also carry `UPSMonitorSemVer`, which preserves the complete
+so the app and widget keep `0.1.0` there. Their numeric build version is
+`2`. Both bundles also carry `UPSMonitorSemVer`, which preserves the complete
 source version for tooling and future presentation. Run
 `bash scripts/check-version.sh` to verify the SemVer, changelog heading, and
 both bundles' version metadata agree. The main validation sequence runs this

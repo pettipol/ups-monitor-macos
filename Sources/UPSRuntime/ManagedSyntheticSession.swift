@@ -349,6 +349,8 @@ public final class ManagedSyntheticSessionController {
     public private(set) var launchInvoked = false
     public var message: String { "\(profile.caption) · \(state.rawValue)" }
     public var canStop: Bool { state == .starting || state == .active || state == .stopping }
+    /// A fresh controller may reuse the private root only before ownership began or after receipt-backed resolution.
+    public var cleanupResolved: Bool { !attempted || (!ownerAcquisitionAttempted && !launchInvoked) || cleanupProved }
     @ObservationIgnored private let root: () throws -> URL
     @ObservationIgnored private let makeProcess: () -> any ManagedSyntheticProcessHandle
     @ObservationIgnored private var profile: ManagedRuntimeProfile = .synthetic
@@ -356,6 +358,7 @@ public final class ManagedSyntheticSessionController {
     @ObservationIgnored private var owner: ManagedSyntheticOwner?
     @ObservationIgnored private var launchID = ""
     @ObservationIgnored private var cleanupProved = false
+    @ObservationIgnored private var ownerAcquisitionAttempted = false
     @ObservationIgnored private var finishedReceived = false
     @ObservationIgnored private var waiters: [CheckedContinuation<Bool, Never>] = []
 
@@ -392,6 +395,7 @@ public final class ManagedSyntheticSessionController {
             self.workspace = workspace
             launchID = UUID().uuidString.lowercased()
             let launch = try launch(workspace, launchID)
+            ownerAcquisitionAttempted = true
             owner = try ManagedSyntheticOwner(root: root, workspace: workspace, launchID: launchID)
             let process = makeProcess()
             self.process = process // Retain even when launch throws ambiguously.

@@ -66,6 +66,8 @@ public actor WidgetSnapshotPublisher {
         if hasPendingLifecycleRefresh(for: publication.value) { return true }
         let changedState = publication.value.acquisition != lastReloadSnapshot?.acquisition
             || publication.value.presentationName != lastReloadSnapshot?.presentationName
+            || (publication.value.estimatedEnergyWh != nil) != (lastReloadSnapshot?.estimatedEnergyWh != nil)
+            || (publication.value.energyCoverageSeconds != nil) != (lastReloadSnapshot?.energyCoverageSeconds != nil)
             || publication.value.snapshot?.source != lastReloadSnapshot?.snapshot?.source
             || publication.value.snapshot?.status != lastReloadSnapshot?.snapshot?.status
         return elapsed >= 300 || (changedState && elapsed >= 30)
@@ -83,5 +85,7 @@ public actor WidgetSnapshotPublisher {
     private static func sameContent(_ lhs: WidgetSnapshot, _ rhs: WidgetSnapshot) -> Bool {
         lhs.acquisition == rhs.acquisition && lhs.maximumAge == rhs.maximumAge
             && lhs.snapshot == rhs.snapshot && lhs.presentationName == rhs.presentationName
+            && lhs.estimatedEnergyWh == rhs.estimatedEnergyWh
+            && lhs.energyCoverageSeconds == rhs.energyCoverageSeconds
     }
 }

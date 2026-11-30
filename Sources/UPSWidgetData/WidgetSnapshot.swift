@@ -16,6 +16,7 @@ public enum WidgetSnapshotValidationError: Error, Equatable {
     case invalidAge
     case invalidSnapshot
     case invalidPresentationName
+    case invalidEnergyEstimate
 }
 
 public struct WidgetSnapshot: Codable, Equatable, Sendable {
@@ -25,6 +26,8 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public let maximumAge: TimeInterval
     public let snapshot: MonitorSnapshot?
     public let presentationName: String?
+    public let estimatedEnergyWh: Double?
+    public let energyCoverageSeconds: Double?
 
     public init(
         schemaVersion: Int = 1,
@@ -32,7 +35,9 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         acquisition: WidgetAcquisition,
         maximumAge: TimeInterval,
         snapshot: MonitorSnapshot?,
-        presentationName: String? = nil
+        presentationName: String? = nil,
+        estimatedEnergyWh: Double? = nil,
+        energyCoverageSeconds: Double? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.publishedAt = publishedAt
@@ -40,6 +45,8 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         self.maximumAge = maximumAge
         self.snapshot = snapshot
         self.presentationName = presentationName
+        self.estimatedEnergyWh = estimatedEnergyWh
+        self.energyCoverageSeconds = energyCoverageSeconds
     }
 
     public func validate() throws {
@@ -53,6 +60,12 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
                   snapshot != nil else {
                 throw WidgetSnapshotValidationError.invalidPresentationName
             }
+        }
+        guard (estimatedEnergyWh == nil) == (energyCoverageSeconds == nil),
+              estimatedEnergyWh.map({ $0.isFinite && $0 >= 0 }) ?? true,
+              energyCoverageSeconds.map({ $0.isFinite && $0 >= 0 }) ?? true,
+              (estimatedEnergyWh == nil || snapshot != nil) else {
+            throw WidgetSnapshotValidationError.invalidEnergyEstimate
         }
 
         switch acquisition {
@@ -90,6 +103,8 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         case maximumAge
         case snapshot
         case presentationName
+        case estimatedEnergyWh
+        case energyCoverageSeconds
     }
 
     public init(from decoder: Decoder) throws {
@@ -100,6 +115,8 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         maximumAge = try values.decode(TimeInterval.self, forKey: .maximumAge)
         snapshot = try values.decodeIfPresent(MonitorSnapshot.self, forKey: .snapshot)
         presentationName = try values.decodeIfPresent(String.self, forKey: .presentationName)
+        estimatedEnergyWh = try values.decodeIfPresent(Double.self, forKey: .estimatedEnergyWh)
+        energyCoverageSeconds = try values.decodeIfPresent(Double.self, forKey: .energyCoverageSeconds)
         do {
             try validate()
         } catch {

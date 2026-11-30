@@ -14,13 +14,14 @@ import UPSWidgetData
 import WidgetKit
 
 enum MonitorBackend: String {
-    case apple, nut, supervisedSession
+    case apple, nut, supervisedSession, managedOperational
 
     var title: String {
         switch self {
         case .apple: "Apple power sources"
         case .nut: "Local NUT"
         case .supervisedSession: "Supervised session · unqualified"
+        case .managedOperational: "Managed operational reader"
         }
     }
 }
@@ -93,6 +94,9 @@ final class MonitorAppModel {
     var connectionDraft = NUTConnectionDraft()
     var connectionMessage: String?
     var backendTransition = false
+    var managedStopInProgress = false
+    var managedTerminalTransition = false
+    private(set) var allowsManagedAppleReturn = false
     var showsSupervisedSessionPicker = false
     var showsNUTSettings = false
     var showsAlertSettings = false
@@ -102,7 +106,7 @@ final class MonitorAppModel {
     var energyEstimates = MonitorEnergyTracker().summaries
     let isPreview: Bool
     let widgetFixtureMode: WidgetFixtureMode
-    let managedSyntheticSession: ManagedSyntheticSessionController
+    private(set) var managedSyntheticSession: ManagedSyntheticSessionController
 
     var isWidgetFixture: Bool { !isPreview && widgetFixtureMode == .enabled }
     var isWidgetConfigurationInvalid: Bool { !isPreview && widgetFixtureMode == .invalid }
@@ -115,6 +119,9 @@ final class MonitorAppModel {
         }
     }
     var isManagedMode: Bool { isManagedSyntheticMode || isManagedNativeMode || isManagedOperationalMode }
+    private var acceptsManagedOperationalEnergy: Bool {
+        isManagedOperationalMode && !isWidgetFixture && !isWidgetConfigurationInvalid && !isPreview
+    }
     private var managedOperationalDisplayLabel: String {
         isWidgetFixture ? "Synthetic frozen operational candidate · Unqualified"
             : "Operational session · unqualified · macOS 27+ arm64"
@@ -134,6 +141,25 @@ final class MonitorAppModel {
             return isWidgetFixture ? "Start synthetic frozen operational session" : "Start operational session"
         }
         return isManagedNativeMode ? "Read 120 s" : "Start synthetic 120 s"
+    }
+    var canStartManagedOperationalSession: Bool {
+        isManagedOperationalMode && managedOperationalConfigurationAvailable
+            && (!managedSyntheticSession.attempted || managedSyntheticSession.cleanupResolved)
+            && !backendTransition && !managedStopInProgress && !managedTerminalTransition && !quitting && !stopped
+    }
+    var isQuitting: Bool { quitting }
+    var canReturnToAppleFromManagedMode: Bool { isManagedOperationalMode && allowsManagedAppleReturn && !quitting && !stopped }
+    var managedOperationalAvailabilityMessage: String? {
+        guard isManagedOperationalMode, !managedOperationalConfigurationAvailable else { return nil }
+        return "Managed reader unavailable: the admitted helper or release pin is missing from this app bundle."
+    }
+    private var managedOperationalConfigurationAvailable: Bool {
+        switch sessionLaunchMode {
+        case .managedOperational: managedOperationalConfiguration != nil
+        case .managedBundledOperational: managedBundledOperationalConfiguration != nil
+        case .managedFrozenOperational: managedFrozenOperationalConfiguration != nil
+        default: false
+        }
     }
     private var managedSessionKind: String {
         if isManagedOperationalMode { return "Operational" }
@@ -161,7 +187,7 @@ final class MonitorAppModel {
     }
 
     @ObservationIgnored private var started = false
-    @ObservationIgnored private var stopped = false
+    private var stopped = false
     @ObservationIgnored private let reader = AppleSessionReader()
     @ObservationIgnored private var coordinator: MonitorCoordinator?
     @ObservationIgnored private var historyStore: UPSHistoryStore?
@@ -174,6 +200,8 @@ final class MonitorAppModel {
     @ObservationIgnored private let historyDirectoryURL: URL?
     @ObservationIgnored private let observesWorkspace: Bool
     @ObservationIgnored private var stateTask: Task<Void, Never>?
+    @ObservationIgnored private var managedStopTask: Task<Bool, Never>?
+    private var quitting = false
     @ObservationIgnored private var wakeObserver: NSObjectProtocol?
     @ObservationIgnored private var sleepObserver: NSObjectProtocol?
     @ObservationIgnored private var lastHistoryCapture: Date?
@@ -189,7 +217,7 @@ final class MonitorAppModel {
     @ObservationIgnored private var alertObservationTask: Task<Void, Never>?
     @ObservationIgnored private let nutReadFactory: @Sendable (NUTConnectionDraft) async throws -> MonitorCoordinator.Read
     @ObservationIgnored private let supervisedSessionReadFactory: @Sendable (URL) async throws -> MonitorCoordinator.ReadWithPresentation
-    @ObservationIgnored private let sessionLaunchMode: SessionLaunchMode
+    @ObservationIgnored private var sessionLaunchMode: SessionLaunchMode
     @ObservationIgnored private let managedNativeConfiguration: ManagedNativeRuntimeConfiguration?
     @ObservationIgnored private let managedOperationalConfiguration: ManagedOperationalRuntimeConfiguration?
     @ObservationIgnored private let managedBundledOperationalConfiguration: ManagedBundledOperationalRuntimeConfiguration?
@@ -199,6 +227,7 @@ final class MonitorAppModel {
     @ObservationIgnored private let startupClock: @Sendable () -> TimeInterval
     @ObservationIgnored private let startupSleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private let operationalStart: (@MainActor (ManagedSyntheticSessionController) throws -> URL)?
+    @ObservationIgnored private let managedSessionControllerFactory: @MainActor () -> ManagedSyntheticSessionController
 
     init(
         read: MonitorCoordinator.Read? = nil,
@@ -214,6 +243,7 @@ final class MonitorAppModel {
         alerts: UPSAlertController? = nil,
         launchArguments: [String] = ProcessInfo.processInfo.arguments,
         managedSyntheticController: ManagedSyntheticSessionController? = nil,
+        managedSessionControllerFactory: (@MainActor () -> ManagedSyntheticSessionController)? = nil,
         managedSyntheticConfiguration: ManagedSyntheticRuntimeConfiguration? = nil,
         managedNativeConfiguration: ManagedNativeRuntimeConfiguration? = nil,
         managedOperationalConfiguration: ManagedOperationalRuntimeConfiguration? = nil,
@@ -234,7 +264,8 @@ final class MonitorAppModel {
         self.observesWorkspace = observesWorkspace
         self.isPreview = isPreview
         self.sessionLaunchMode = SessionLaunchMode.parse(arguments: launchArguments)
-        self.managedSyntheticSession = managedSyntheticController ?? ManagedSyntheticSessionController()
+        self.managedSyntheticSession = managedSyntheticController ?? managedSessionControllerFactory?() ?? ManagedSyntheticSessionController()
+        self.managedSessionControllerFactory = managedSessionControllerFactory ?? { ManagedSyntheticSessionController() }
         self.managedSyntheticConfiguration = managedSyntheticConfiguration ?? (try? .bundled())
         self.managedNativeConfiguration = managedNativeConfiguration ?? (try? .bundled())
         self.managedOperationalConfiguration = managedOperationalConfiguration ?? (try? .bundled())
@@ -333,10 +364,48 @@ final class MonitorAppModel {
         }
     }
 
+    /// Explicit opt-in from the normal monitoring UI. Selection never starts the helper.
+    func selectManagedOperationalMode() async {
+        guard !isManagedMode, !isSyntheticMode, !stopped, !backendTransition else { return }
+        backendTransition = true
+        defer { backendTransition = false }
+        await coordinator?.stopAndWait()
+        coordinator = nil
+        stateTask?.cancel(); stateTask = nil
+        backendGeneration &+= 1
+        historyQueryGeneration += 1
+        history = nil
+        sources = []
+        presentationNamesBySourceKey = [:]
+        selectedSourceKey = nil
+        acquisitionSucceeded = false
+        recordsHistory = false
+        energyEstimates = []
+        await alerts.suspend()
+        sessionLaunchMode = .managedFrozenOperational
+        allowsManagedAppleReturn = true
+        backend = .managedOperational
+        configureWidgetSharing()
+        readState = .stopped
+        operationMessage = managedOperationalAvailabilityMessage ?? "Operational candidate ready; press Start to launch the managed reader"
+        await updateWidget(acquisition: .stopped)
+    }
+
     func startManagedSyntheticSession() async { await startManagedSession() }
 
     func startManagedSession() async {
-        guard isManagedMode, !stopped, !backendTransition, !managedSyntheticSession.attempted else { return }
+        guard isManagedMode, !stopped, !backendTransition, !managedStopInProgress,
+              !managedTerminalTransition, !quitting else { return }
+        if managedSyntheticSession.attempted {
+            guard isManagedOperationalMode, managedSyntheticSession.cleanupResolved else {
+                operationMessage = "Previous session ownership is unresolved; restart is disabled"
+                return
+            }
+            managedSyntheticSession = managedSessionControllerFactory()
+            backendGeneration &+= 1
+            stateTask?.cancel(); stateTask = nil
+        }
+        guard !managedSyntheticSession.attempted else { return }
         backendTransition = true
         defer { backendTransition = false }
         readState = .loading
@@ -386,7 +455,9 @@ final class MonitorAppModel {
                         await coordinator?.stopAndWait(); projectManagedStartupEnd(); return
                     }
                     managedSyntheticSession.markFeedReady()
-                    operationMessage = "\(managedSessionKind) local session; history, energy estimates and alerts are disabled"
+                    operationMessage = acceptsManagedOperationalEnergy
+                        ? "Operational session active; history and alerts are disabled; active-power energy estimates are enabled"
+                        : "\(managedSessionKind) local session; history, energy estimates and alerts are disabled"
                     return
                 }
                 try await startupSleep(.milliseconds(50))
@@ -396,7 +467,9 @@ final class MonitorAppModel {
             readState = .failed
         } catch {
             readState = .failed
-            operationMessage = "\(managedSessionKind) session unavailable or ownership unresolved; automatic restart is disabled"
+            operationMessage = managedSyntheticSession.cleanupResolved
+                ? "\(managedSessionKind) session unavailable; no provider fallback was attempted"
+                : "\(managedSessionKind) ownership unresolved; automatic restart is disabled"
         }
     }
 
@@ -411,27 +484,53 @@ final class MonitorAppModel {
 
     @discardableResult
     func stopManagedSession() async -> Bool {
+        while managedTerminalTransition { try? await Task.sleep(for: .milliseconds(10)) }
+        if let managedStopTask { return await managedStopTask.value }
+        managedStopInProgress = true
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return false }
+            return await self.performManagedStop()
+        }
+        managedStopTask = task
+        let result = await task.value
+        managedStopTask = nil
+        managedStopInProgress = false
+        return result
+    }
+
+    @discardableResult
+    private func performManagedStop() async -> Bool {
         guard isManagedMode else { return true }
-        let didLaunch = managedSyntheticSession.launchInvoked
+        let controller = managedSyntheticSession
+        let didLaunch = controller.launchInvoked
         operationMessage = didLaunch ? "Stopping \(managedSessionKind.lowercased()) session; waiting for cleanup receipt and supervisor exit"
             : "No \(managedSessionKind.lowercased()) session was started"
-        let resolved = await managedSyntheticSession.stopAndWait()
+        let stopResolved = await controller.stopAndWait()
         await coordinator?.stopAndWait()
+        if acceptsManagedOperationalEnergy { pauseEnergy() }
         stateTask?.cancel(); stateTask = nil
         acquisitionSucceeded = false
-        let operationalCaptureFailed = isManagedOperationalMode && managedSyntheticSession.state == .failed
+        let resolved = stopResolved && controller.cleanupResolved
+        let operationalCaptureFailed = isManagedOperationalMode && controller.state == .failed
         readState = resolved && !operationalCaptureFailed ? .stopped : .failed
-        operationMessage = !didLaunch ? "\(managedSessionKind) session not started; existing session records are retained"
+        operationMessage = !resolved ? "Ownership unresolved; session retained and Quit cancelled. No automatic restart."
+            : !didLaunch ? "\(managedSessionKind) session not started; existing session records are retained"
             : operationalCaptureFailed ? "Operational capture failed; ownership cleanup resolved; hardware remains unqualified"
             : resolved ? "\(managedSessionKind) session stopped; hardware remains unqualified"
-            : "Ownership unresolved; session retained and Quit cancelled. No automatic restart."
+            : "Session stopped; hardware remains unqualified"
         await updateWidget(acquisition: .stopped)
         return resolved
     }
 
     func prepareToQuit() async -> Bool {
-        if isManagedMode, !(await stopManagedSession()) { return false }
+        guard !quitting else { return false }
+        quitting = true
+        if isManagedMode {
+            let resolved = await stopManagedSession()
+            guard resolved, managedSyntheticSession.cleanupResolved else { quitting = false; return false }
+        }
         await stop()
+        guard stopped, !isManagedMode || managedSyntheticSession.cleanupResolved else { quitting = false; return false }
         return true
     }
 
@@ -731,7 +830,7 @@ final class MonitorAppModel {
     }
 
     private func updateEnergy(receivedUptime: TimeInterval?) {
-        guard !isSyntheticMode, !isSupervisedSession, !stopped, !sleeping else {
+        guard !isSyntheticMode, (!isSupervisedSession || acceptsManagedOperationalEnergy), !stopped, !sleeping else {
             if isSupervisedSession {
                 energyTracker.reset()
                 energyEstimates = []
@@ -748,8 +847,14 @@ final class MonitorAppModel {
     }
 
     private func pauseEnergy() {
+        guard !acceptsManagedOperationalEnergy || managedSyntheticSession.launchInvoked else {
+            energyTracker.pause()
+            energyEstimates = []
+            return
+        }
         energyTracker.pause()
-        energyEstimates = isSupervisedSession ? [] : energyTracker.summaries
+        energyEstimates = isSupervisedSession && !acceptsManagedOperationalEnergy
+            ? [] : energyTracker.summaries
     }
 
     private func resetEnergyState() {
@@ -817,11 +922,21 @@ final class MonitorAppModel {
               (!stopped || allowStopped), let widgetPublisher else { return }
         let date = clock()
         widgetSequence &+= 1
+        let upsEnergy: MonitorEnergyEstimate?
+        if acceptsManagedOperationalEnergy, acquisition != .noSources, let selected,
+           let candidate = energyEstimates.first(where: { $0.channel == .ups && $0.energyWh != nil }),
+           candidate.source == selected.source {
+            upsEnergy = candidate
+        } else {
+            upsEnergy = nil
+        }
         let value = WidgetSnapshot(publishedAt: date, acquisition: acquisition, maximumAge: maximumAge,
                                    snapshot: acquisition == .noSources ? nil : selected,
                                    presentationName: acquisition == .noSources ? nil : selected.flatMap {
                                        presentationNamesBySourceKey[UPSMonitorFormatters.sourceKey(for: $0)]
-                                   })
+                                   },
+                                   estimatedEnergyWh: upsEnergy?.energyWh,
+                                   energyCoverageSeconds: upsEnergy?.coveredDurationSeconds)
         let result = await widgetPublisher.publish(value, now: date,
                                                    uptime: ProcessInfo.processInfo.systemUptime, sequence: widgetSequence)
         guard !stopped || allowStopped else { return }
@@ -910,14 +1025,26 @@ final class MonitorAppModel {
     }
 
     func useAppleBackend() async {
-        guard !isSyntheticMode, !isManagedMode, !stopped, !backendTransition, backend != .apple else { return }
+        guard !isSyntheticMode, !stopped, !backendTransition else { return }
+        guard backend != .apple || isManagedMode else { return }
         backendTransition = true
         defer { backendTransition = false }
         do {
+            if isManagedMode {
+                guard allowsManagedAppleReturn else { return }
+                let ownershipStopped = await stopManagedSession()
+                guard ownershipStopped, managedSyntheticSession.cleanupResolved else {
+                    operationMessage = "Managed session ownership is unresolved; Apple monitoring was not started"
+                    return
+                }
+                sessionLaunchMode = .none
+                allowsManagedAppleReturn = false
+            }
             await reader.resetIdentity()
             guard !stopped else { return }
             try await replaceBackend(.apple, readWithPresentation: appleRead())
             connectionMessage = nil
+            operationMessage = nil
         } catch {
             connectionMessage = "Monitoring unavailable"
         }
@@ -1016,8 +1143,13 @@ final class MonitorAppModel {
             historyBrowser?.close()
             historyBrowser = nil
             resetEnergyState()
-            energyEstimates = []
-            operationMessage = "Supervised session is unqualified; history, energy estimates and alerts are disabled"
+            if acceptsManagedOperationalEnergy {
+                energyEstimates = energyTracker.summaries
+                operationMessage = "Operational session active; history and alerts are disabled; active-power energy estimates are enabled"
+            } else {
+                energyEstimates = []
+                operationMessage = "Supervised session is unqualified; history, energy estimates and alerts are disabled"
+            }
         } else {
             operationMessage = nil
         }
@@ -1039,12 +1171,22 @@ final class MonitorAppModel {
                 guard let self, generation == self.backendGeneration else { return }
                 if self.isManagedMode,
                    [.completed, .stopped, .failed, .unresolved].contains(self.managedSyntheticSession.state) {
+                    let terminalController = self.managedSyntheticSession
+                    let terminalGeneration = self.backendGeneration
+                    self.managedTerminalTransition = true
                     await self.coordinator?.stopAndWait()
+                    guard !self.stopped, terminalGeneration == self.backendGeneration,
+                          self.managedSyntheticSession === terminalController else {
+                        self.managedTerminalTransition = false
+                        return
+                    }
+                    if self.acceptsManagedOperationalEnergy { self.pauseEnergy() }
                     self.acquisitionSucceeded = false
                     self.readState = self.managedSyntheticSession.state == .unresolved
                         || (self.isManagedOperationalMode && self.managedSyntheticSession.state == .failed) ? .failed : .stopped
                     self.operationMessage = self.managedSessionMessage
                     await self.updateWidget(acquisition: .stopped)
+                    self.managedTerminalTransition = false
                     return
                 }
                 await self.updateState()

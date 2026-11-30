@@ -37,13 +37,22 @@ entrypoint and retains the other eight first-IO modules. Both runtimes retain
 the startup and sample-progress checks. The app opens a managed session only
 after explicit Start in its managed launch mode.
 
-A normal Finder launch uses Apple power sources. For a supervised trial, open
-the exact signed app with the single argument `--managed-frozen-operational-session`.
-The details window and menu show **Start operational session** when the real
-candidate is idle. The synthetic companion shows **Start synthetic frozen
-operational session**. Stop closes the current session. Each app process admits
-one Start. For another session, quit normally and reopen the app. The continuous
-profile relies on an external observation window for a timed acceptance trial.
+A normal Finder launch uses Apple power sources. In the preview.3 real app,
+select **Managed** in the details window, then **Start operational session**.
+Selecting the source leaves the reader idle until Start. Use **Stop session**
+to finish acquisition. After the app confirms that the previous reader has
+released its session, Start creates a fresh session in the same app.
+Select **Apple** to return to the native power-source view. An unbundled
+build displays the reason the advanced reader is unavailable.
+
+For the new continuous reader, use the [cooperative Stop build and pairing
+instructions](../backend/nut/native-build/cooperative-stop-v1/README.md).
+They use a matched native build and nine runtime modules. Carry the dated
+cooperative and first-IO change notices into the app before the final
+signature. Earlier local packages used the explicit
+`--managed-frozen-operational-session` argument and required reopening the
+app between acquisitions. The timed physical acceptance trial has an
+external observation window.
 
 Export a new reviewed HIDAPI 0.16 developer kit containing the updated builder,
 stage validator and profile files. The builder must match its own copy in the

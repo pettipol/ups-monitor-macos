@@ -115,6 +115,11 @@ version 2 or later; those original headers are preserved in the patched source.
 
 ## Review Items Before Distribution
 
+The [cooperative Stop profile notices](backend/nut/native-build/cooperative-stop-v1/NOTICE.md)
+identify the dated change to the GPL-covered NUT reader and the MIT runtime
+changes. The release plan retains both sets of terms and supplies the complete
+reader sources alongside the application. [Continuous monitor distribution](docs/DISTRIBUTION_READINESS.md#open-source-distribution-of-the-continuous-monitor)
+
 The [artifact-specific distribution matrix](docs/DISTRIBUTION_READINESS.md)
 separates the real app, synthetic app and developer-input kit, with source
 delivery and notice actions for each. It records scoped findings, not a

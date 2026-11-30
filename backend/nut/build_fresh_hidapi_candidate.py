@@ -708,13 +708,17 @@ def stage_vendor(root: Path, files: dict[str, bytes]) -> dict[str, str]:
     return pins
 
 
-def apply_first_io_source_overlay(source: Path, selected, vendor_map: dict[str, str]) -> dict[str, str]:
+def apply_first_io_source_overlay(source: Path, selected, vendor_map: dict[str, str],
+                                  *, cooperative: bool = False) -> dict[str, str]:
     """Apply authenticated E119 bytes over the exact post-0.16 source map."""
     checked_tree(source, selected.native_base_map)
     require(vendor_map == selected.vendor_map, "first-IO vendor map mismatch")
-    require(set(selected.native_overlay) == {
+    allowed = {
         "drivers/apcmicrolink-hidapi-session.h", "drivers/apcmicrolink-hidapi-shared.c",
-        "drivers/apcmicrolink.c"}, "first-IO overlay key set mismatch")
+        "drivers/apcmicrolink.c"}
+    if cooperative:
+        allowed.add("drivers/main.c")
+    require(set(selected.native_overlay) == allowed, "first-IO overlay key set mismatch")
     for name, raw in selected.native_overlay.items():
         target = source / path_name(name)
         target.write_bytes(raw)
@@ -806,9 +810,13 @@ def compile_and_audit(work: Build, backend: Path, sdk: Path, locks: dict,
     checked_tree(source / VENDOR_015, work.receipt["legacy_hidapi"])
     shutil.rmtree(source / VENDOR_015)
     if first_io_stage is not None:
-        post_first_io = apply_first_io_source_overlay(source, first_io_stage, new_vendor)
-        work.receipt["source_checkpoints"]["post_first_io"] = post_first_io
-        work.receipt["first_io_source_stage"] = first_io_stage.identity
+        cooperative = first_io_stage.identity["profile"] == "cooperative-stop-v1"
+        post_first_io = apply_first_io_source_overlay(source, first_io_stage, new_vendor,
+                                                      cooperative=cooperative)
+        checkpoint = "post_cooperative_stop" if cooperative else "post_first_io"
+        stage_key = "cooperative_stop_source_stage" if cooperative else "first_io_source_stage"
+        work.receipt["source_checkpoints"][checkpoint] = post_first_io
+        work.receipt[stage_key] = first_io_stage.identity
     work.receipt["source_checkpoints"].update(post_write_cancel=cancel, post_hidapi_016=profile)
     for name, pin in work.receipt["nut"]["notices"].items():
         raw = read_file(source / name)
@@ -818,7 +826,7 @@ def compile_and_audit(work: Build, backend: Path, sdk: Path, locks: dict,
         raw = read_file(source / VENDOR_016 / name)
         require(digest(raw) == new_vendor[name], "HIDAPI notice changed")
         write_file(work.out / "upstream-notices/hidapi" / name, raw)
-    selected_native_map = work.receipt["source_checkpoints"].get("post_first_io", profile)
+    selected_native_map = first_io_stage.native_map if first_io_stage is not None else profile
     local_pins = {"source/" + name: pin for name, pin in selected_native_map.items()}
     local_pins.update({"source/" + VENDOR_016 + "/" + name: pin for name, pin in new_vendor.items()})
     local_pins.update({"build/" + name: pin for name, pin in generated.items()})
@@ -904,8 +912,11 @@ def main() -> int:
     parser.add_argument("--autotools-bin", type=Path, required=True)
     parser.add_argument("--developer-dir", type=Path, default=Path("/Applications/Xcode.app/Contents/Developer"))
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--first-io-source-stage", type=Path,
+    stages = parser.add_mutually_exclusive_group()
+    stages.add_argument("--first-io-source-stage", type=Path,
                         help="authenticate and overlay the optional E119 source-only stage")
+    stages.add_argument("--cooperative-stop-source-stage", type=Path,
+                        help="authenticate and build the paired cooperative Stop reader")
     args = parser.parse_args()
     try:
         require(sys.platform == "darwin" and os.uname().machine == "arm64" and os.uname().release.split(".")[0] == "27"
@@ -921,8 +932,8 @@ def main() -> int:
         out = args.output_dir
         directory(out.parent)
         require(out.is_absolute() and out.resolve() == out and out != out.parent, "expected canonical absolute output path")
-        if args.first_io_source_stage is not None:
-            stage_path = args.first_io_source_stage
+        stage_path = args.cooperative_stop_source_stage or args.first_io_source_stage
+        if stage_path is not None:
             require(stage_path.is_absolute() and ".." not in stage_path.parts, "invalid first-IO stage path")
             stage_resolved = stage_path.resolve(strict=True)
             out_resolved = out.parent.resolve(strict=True) / out.name
@@ -946,11 +957,11 @@ def main() -> int:
         require(digest(read_file(backend / Path(__file__).name)) == receipt["runner_sha256"],
                 "running builder differs from kit project")
         first_io_stage = None
-        if args.first_io_source_stage is not None:
-            validator_path = backend / "first_io_source_stage.py"
+        if stage_path is not None:
+            validator_path = backend / ("cooperative_stop_source.py" if args.cooperative_stop_source_stage
+                                         else "first_io_source_stage.py")
             validator = load_module(validator_path, read_file(validator_path), "_ups_first_io_source_stage")
-            first_io_stage = validator.validate_source_stage(args.first_io_source_stage, backend)
-            receipt["first_io_source_stage"] = first_io_stage.identity
+            first_io_stage = validator.validate_source_stage(stage_path, backend)
         helper_path = backend / "process_deadline.py"
         raw = read_file(helper_path)
         require(digest(raw) == SUPERVISOR_PIN, "wrong subprocess supervisor")

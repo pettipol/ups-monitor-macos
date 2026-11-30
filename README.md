@@ -13,7 +13,7 @@
 
 **A local-first, read-only UPS monitor for macOS.** It combines Apple power-source observations with an optional user-configured Network UPS Tools (NUT) client path, and presents available readings in a menu-bar app, details window, local history, and a WidgetKit extension.
 
-> **Source preview · `0.1.0-preview.2`**
+> **Source preview · `0.1.0-preview.3`**
 >
 > On one APC Smart-UPS C 1500, the advanced app and its medium desktop widget
 > displayed readings from a real USB session. The app polls about every five
@@ -24,6 +24,14 @@
 > The one-hour trial captured 722 consecutive samples. At Stop the reader released
 > USB and returned an error. The app reported the failure and quit normally.
 > The advanced continuous mode remains a development preview.
+
+The current candidate adds a managed-reader choice to the regular app and
+shows estimated energy in Wh with its measurement coverage. The included
+reader must match the app's compiled manifest pin for Start to be available.
+The [cooperative Stop profile](backend/nut/native-build/cooperative-stop-v1/README.md)
+preserves USB errors and includes a synthetic replay for interrupted reads.
+
+![Medium UPS widget with power, voltage and estimated energy, using synthetic data](docs/images/managed-energy-widget-synthetic.png)
 
 ## What It Measures
 
@@ -162,7 +170,7 @@ It emits sanitized JSON with opaque process-local source IDs. It does not open U
 
 ## Project Status
 
-The candidate source version is `0.1.0-preview.2`. Hosted CI covers synthetic tests, release builds, plist checks and an ad-hoc signature check. The timed continuity simulation requires `UPS_CONTINUITY_SIM_ROOT` to point to a private writable directory and runs separately from the default CI. See the [CI record](docs/CI.md) for earlier runs, toolchain and skipped checks.
+The candidate source version is `0.1.0-preview.3`. Hosted CI covers synthetic tests, release builds, plist checks and an ad-hoc signature check. The timed continuity simulation requires `UPS_CONTINUITY_SIM_ROOT` to point to a private writable directory and runs separately from the default CI. See the [CI record](docs/CI.md) for earlier runs, toolchain and skipped checks.
 
 The [H16 trial](docs/COMPATIBILITY.md#smc1500i-continuous-app-and-widget) covers the signed local development app and its desktop widget. A downloadable app still requires a review of the components actually bundled, distribution signing, notarization and installation testing on an independent compatible Mac. See the [release checklist](docs/RELEASE_CHECKLIST.md).
 

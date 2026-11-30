@@ -129,6 +129,17 @@ private struct UPSRenderProbe {
                                           maximumAge: 30, snapshot: staleSnapshot)
         let freshPayload = WidgetSnapshot(publishedAt: capturedAt, acquisition: .active,
                                           maximumAge: 30, snapshot: freshSnapshot)
+        let energySnapshot = MonitorSnapshot(
+            source: freshSnapshot.source, capturedAt: capturedAt, status: freshSnapshot.status,
+            metrics: freshSnapshot.metrics.map { metric in
+                metric.id == .upsRealPower
+                    ? MonitorMetric(id: .upsRealPower, value: 180, unit: .watts,
+                                    quality: .available, provenance: .reported)
+                    : metric
+            })
+        let energyPayload = WidgetSnapshot(publishedAt: capturedAt, acquisition: .active,
+                                           maximumAge: 30, snapshot: energySnapshot,
+                                           estimatedEnergyWh: 18, energyCoverageSeconds: 360)
         let namedShortPayload = WidgetSnapshot(publishedAt: capturedAt, acquisition: .active,
                                                maximumAge: 30, snapshot: freshSnapshot,
                                                presentationName: "Synthetic Rack")
@@ -179,6 +190,17 @@ private struct UPSRenderProbe {
             widgetCase(file: "widget-medium-light-current.png", scenario: "widget-medium-light-current",
                        width: 380, height: 180, scheme: "light", capturedAt: capturedAt,
                        presentationDate: freshDate, textSize: "standard", payload: freshPayload, medium: true),
+            widgetCase(file: "widget-medium-light-energy-estimate.png", scenario: "widget-medium-light-estimated-energy-coverage",
+                       width: 380, height: 180, scheme: "light", capturedAt: capturedAt,
+                       presentationDate: freshDate, textSize: "standard",
+                       payload: energyPayload, medium: true, isSyntheticFixture: true),
+            viewCase(file: "widget-medium-compact-energy-estimate.png",
+                     scenario: "widget-medium-compact-estimated-energy-coverage-inset12",
+                     width: 329, height: 155, scheme: "light", capturedAt: capturedAt,
+                     presentationDate: freshDate, textSize: "standard",
+                     view: AnyView(UPSWidgetView(payload: energyPayload, date: freshDate, isMedium: true,
+                                                 isSyntheticFixture: true).padding(12)),
+                     background: .white),
             widgetCase(file: "widget-medium-dark-large-power.png", scenario: "widget-medium-dark-large-W-VA",
                        width: 380, height: 180, scheme: "dark", capturedAt: capturedAt,
                        presentationDate: freshDate, textSize: "standard",
@@ -252,7 +274,7 @@ private struct UPSRenderProbe {
                      background: Color(red: 0.10, green: 0.10, blue: 0.10)),
         ]
 
-        precondition(items.count <= 16)
+        precondition(items.count <= 18)
         return try items.map { item in
             var view = AnyView(item.view
                 .frame(width: CGFloat(item.metadata.widthPoints), height: CGFloat(item.metadata.heightPoints))
@@ -276,10 +298,12 @@ private struct UPSRenderProbe {
     private static func widgetCase(file: String, scenario: String, width: Int, height: Int,
                                    scheme: String, capturedAt: Date, presentationDate: Date,
                                    textSize: String, payload: WidgetSnapshot, medium: Bool,
-                                   accessibilityTextSize: Bool = false) -> RenderItem {
+                                   accessibilityTextSize: Bool = false,
+                                   isSyntheticFixture: Bool = false) -> RenderItem {
         viewCase(file: file, scenario: scenario, width: width, height: height, scheme: scheme,
                  capturedAt: capturedAt, presentationDate: presentationDate, textSize: textSize,
-                 view: AnyView(UPSWidgetView(payload: payload, date: presentationDate, isMedium: medium)),
+                 view: AnyView(UPSWidgetView(payload: payload, date: presentationDate, isMedium: medium,
+                                             isSyntheticFixture: isSyntheticFixture)),
                  background: scheme == "dark" ? Color(red: 0.10, green: 0.10, blue: 0.10) : .white,
                  accessibilityTextSize: accessibilityTextSize)
     }

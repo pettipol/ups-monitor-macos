@@ -32,7 +32,8 @@ plutil -replace CFBundleShortVersionString -string 0.2.0 "$TEST_ROOT/Widget/Info
 expect_failure "widget bundle version drift"
 
 copy_fixture
-plutil -replace CFBundleVersion -string 2 "$TEST_ROOT/Widget/Info.plist"
+widget_build="$(plutil -extract CFBundleVersion raw -o - "$TEST_ROOT/Widget/Info.plist")"
+plutil -replace CFBundleVersion -string "${widget_build}0" "$TEST_ROOT/Widget/Info.plist"
 expect_failure "bundle build drift"
 
 copy_fixture

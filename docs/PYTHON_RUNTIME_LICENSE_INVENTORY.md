@@ -69,3 +69,21 @@ The following 20 regular files were present under `licenses/` in the normalized 
 - The uncited files remain part of the payload. This inventory does not infer which component or terms they belong to.
 - License-name strings above are declarations in upstream metadata; they are not a compatibility determination, notice-sufficiency finding, or redistribution approval.
 - Final distribution review must consider the complete app payload and applicable upstream obligations. No legal review is represented here.
+
+## Offline follow-up on the five uncited notices
+
+The frozen operational helper was checked against the pinned archive above. Its `libpython3.15.dylib` has SHA-256 `ffd41320665033f914dc13c6257864885963c4d87f6c0f658a734cb47d31bd0a`; all 17 file-backed Mach-O sections match the archive's library, including `__TEXT,__text`. This verifies the library's code/data identity despite packaging changes to the Mach-O container. The helper carries no other Python native libraries. `otool -L` lists only Apple system libraries/frameworks besides its own library ID; there is no dynamic dependency on Berkeley DB, X11, Xau, XCB, Tcl/Tk or Tix.
+
+This is stronger than a filename check: the complete `nm` symbol table also has no Berkeley DB entry points (`db_create`, `db_version`, `db_env_create`, `__db_*`, `__bam_*`), X11 display entry points, `Xau*`, `xcb_*`, `Tix*`, `Tcl_Init`, `Tk_Init`, or `_dbm`/`_gdbm`/`_tkinter` initializers. Upstream metadata identifies `_dbm` and `_tkinter` as separate shared modules, which the frozen helper does not carry. `_dbm` is configured with `-DUSE_NDBM`, no Berkeley DB link declaration, and `_gdbm` is disabled. The metadata's core/module link lists likewise contain none of the five components. Together these observations provide no affirmative evidence that the five uncited components are redistributed as code in this exact helper. Symbol absence alone does not prove that every possible source fragment is absent, and this conclusion does not extend to redistribution of the complete upstream archive or another bundle.
+
+The retained notice texts give the following concrete obligations **if the corresponding code is redistributed**:
+
+| Notice | Conditions relevant to binary redistribution |
+|---|---|
+| `LICENSE.bdb.txt` | Preserve the copyright, conditions and disclaimer in accompanying materials. The Oracle Berkeley DB clause 3 additionally requires information on obtaining complete source for DB and accompanying software that uses DB, with the specified availability and redistribution conditions. Copying this notice alone would not satisfy that clause if DB code were present. The file also carries separate Regents, Harvard and ASM terms. |
+| `LICENSE.libX11.txt` | This is a collection of canonical and legacy, file-dependent terms. Preserve the applicable copyright/permission/disclaimer notices, including supporting-documentation notices and restrictions on promotional use of names. It cannot be reduced to one inferred SPDX label or used to assign every legacy clause to every binary. |
+| `LICENSE.libXau.txt` | Preserve the copyright and permission notices in copies/substantial portions and supporting documentation; respect the restriction on promotional use of The Open Group's name. |
+| `LICENSE.libxcb.txt` | Preserve the copyright and permission notices in copies/substantial portions; respect the restriction on promotional use of author/institution names. |
+| `LICENSE.tix.txt` | Retain existing copyright notices and include the notice verbatim in distributions. The text identifies incorporated Tcl/Tk and HTML Library material and refers to their original terms; those references would need resolution if Tix code were shipped. |
+
+These five files remain retained in the normalized CPython candidate. Their presence as notices does not establish use of the corresponding code or activate Berkeley DB's source condition for an unrelated program. Conversely, retention is not a substitute for satisfying conditions of code actually shipped. The bounded offline result reduces the component-applicability uncertainty for this frozen helper; it is not a legal opinion, release approval, or a source-level audit of the full CPython distribution.

@@ -36,6 +36,32 @@ import UPSWidgetData
     #expect(try await store.read(now: date.addingTimeInterval(31))?.acquisition == .stopped)
 }
 
+@Test func publisherWritesChangedEnergyEstimateEvenWhenPowerSnapshotIsUnchanged() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("ups-widget-energy-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = try WidgetSnapshotStore(directoryURL: directory, mode: .readWrite)
+    let reloads = ReloadCount()
+    let publisher = WidgetSnapshotPublisher(store: store, reload: { await reloads.increment() })
+    let capturedAt = Date(timeIntervalSince1970: 6_000)
+    let source = MonitorSource(provider: .nut, id: "synthetic", sessionID: "session",
+                               identityStability: .configured)
+    let snapshot = MonitorSnapshot(source: source, capturedAt: capturedAt,
+                                   status: MonitorStatus(quality: .unavailable), metrics: [])
+    func payload(_ publishedOffset: TimeInterval, energy: Double, coverage: Double) -> WidgetSnapshot {
+        WidgetSnapshot(publishedAt: capturedAt.addingTimeInterval(publishedOffset), acquisition: .active,
+                       maximumAge: 60, snapshot: snapshot, estimatedEnergyWh: energy,
+                       energyCoverageSeconds: coverage)
+    }
+    #expect(await publisher.publish(payload(0, energy: 1, coverage: 5), now: capturedAt,
+                                    uptime: 10, sequence: 1) == .shared)
+    #expect(await publisher.publish(payload(35, energy: 2, coverage: 40), now: capturedAt.addingTimeInterval(35),
+                                    uptime: 45, sequence: 2) == .shared)
+    #expect(await reloads.value == 1, "Energy increments stay on the normal reload cadence")
+    let stored = try await store.read(now: capturedAt.addingTimeInterval(36))
+    #expect(stored?.estimatedEnergyWh == 2)
+    #expect(stored?.energyCoverageSeconds == 40)
+}
+
 @Test func lifecycleTransitionsReloadPerSessionButNotPerSampleOrDuplicate() async throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent("ups-widget-session-refresh-v3-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: directory) }

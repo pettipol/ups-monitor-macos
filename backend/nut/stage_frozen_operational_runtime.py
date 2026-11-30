@@ -13,7 +13,9 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import stat
+import subprocess
 import sys
+import tempfile
 import time
 from types import ModuleType
 from typing import Any
@@ -237,6 +239,30 @@ def _read_native(path: Path, expected_sha256: str, prepare):
     return raw, identity
 
 
+def _verify_cooperative_reader(native_raw, build_root: Path, selected, prepare):
+    """Check the audited build against a disposable copy of the signed input."""
+    _need(build_root.is_absolute() and build_root.resolve(strict=True) == build_root, 'native_build_path')
+    report_raw, _ = prepare._read_regular(build_root / 'BUILD_RECEIPT.json', 2 * 1024 * 1024, 'native_build_receipt')
+    report = json.loads(report_raw)
+    product, _ = prepare._read_regular(build_root / 'PRODUCT', 2 * 1024 * 1024, 'native_build_product')
+    _need(report.get('state') == 'COMPILED_STATIC_AUDIT_ONLY'
+          and report.get('cooperative_stop_source_stage') == selected.identity
+          and report.get('source_checkpoints', {}).get('post_cooperative_stop') == selected.native_map
+          and report.get('product', {}).get('sha256') == _sha(product), 'native_build_pair')
+    with tempfile.TemporaryDirectory(prefix='ups-reader-pair-') as folder:
+        copy = Path(folder) / 'reader'
+        copy.write_bytes(native_raw)
+        for flags in (['--verify', '--strict'], ['--remove-signature']):
+            try:
+                subprocess.run(['/usr/bin/codesign', *flags, str(copy)], check=True, timeout=10,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except (OSError, subprocess.SubprocessError) as error:
+                raise FrozenStageError('native_build_signature') from error
+        _need(copy.read_bytes() == product, 'native_build_payload')
+    return {'build_receipt_sha256': _sha(report_raw), 'unsigned_sha256': _sha(product),
+            'signed_sha256': _sha(native_raw)}
+
+
 def _output_parent(path: Path, normalizer) -> None:
     _need(path.is_absolute() and '..' not in path.parts and path.resolve(strict=True) == path
           and stat.S_ISDIR(path.lstat().st_mode), 'output_parent')
@@ -279,6 +305,8 @@ def _write_receipt(root: Path, value: dict[str, Any]) -> None:
 
 def stage_frozen_runtime(helper_app: Path, native_producer: Path, native_sha256: str,
                          output_root: Path, *, first_io_source_stage: Path | None = None,
+                         cooperative_stop_source_stage: Path | None = None,
+                         cooperative_native_build: Path | None = None,
                          continuous_runtime: bool = False) -> dict[str, Any]:
     """Copy and validate a frozen helper candidate; never execute or sign inputs."""
     helper_app, native_producer, output_root = map(Path, (helper_app, native_producer, output_root))
@@ -293,13 +321,18 @@ def stage_frozen_runtime(helper_app: Path, native_producer: Path, native_sha256:
         expected_modules = None
         module_sources = None
         continuous_entrypoint_sha256 = None
-        if first_io_source_stage is not None:
-            validator = prepare._load_source('first_io_source_stage_validator',
-                                             HERE / 'first_io_source_stage.py')
+        stage_path = cooperative_stop_source_stage or first_io_source_stage
+        cooperative = cooperative_stop_source_stage is not None
+        _need(not (cooperative and (first_io_source_stage is not None or continuous_runtime)),
+              'conflicting_source_profiles')
+        _need(cooperative == (cooperative_native_build is not None), 'cooperative_requires_native_build')
+        if stage_path is not None:
+            validator_name = 'cooperative_stop_source' if cooperative else 'first_io_source_stage'
+            validator = prepare._load_source(validator_name + '_validator', HERE / (validator_name + '.py'))
             try:
-                selected = validator.validate_source_stage(Path(first_io_source_stage), HERE)
+                selected = validator.validate_source_stage(Path(stage_path), HERE)
             except Exception as error:
-                raise FrozenStageError('first_io_source_stage') from error
+                raise FrozenStageError(validator_name) from error
             backend_source = selected.runtime_root
             expected_modules = dict(selected.runtime_map)
             if continuous_runtime:
@@ -317,7 +350,7 @@ def stage_frozen_runtime(helper_app: Path, native_producer: Path, native_sha256:
             output_candidate = Path(output_root)
             _need(output_candidate.is_absolute() and '..' not in output_candidate.parts,
                   'output_path')
-            stage_root = Path(first_io_source_stage).resolve(strict=True)
+            stage_root = Path(stage_path).resolve(strict=True)
             _need(output_candidate != stage_root and output_candidate not in stage_root.parents
                   and stage_root not in output_candidate.parents, 'overlapping_inputs')
         elif continuous_runtime:
@@ -326,6 +359,7 @@ def stage_frozen_runtime(helper_app: Path, native_producer: Path, native_sha256:
         helper_fd, helper_rows, helper_ids, helper_root_id, helper_bytes = _scan_helper(
             helper_app, normalizer, common, prepare, deadline)
         native_raw, native_id = _read_native(native_producer, native_sha256, prepare)
+        pairing = _verify_cooperative_reader(native_raw, cooperative_native_build, selected, prepare) if cooperative else None
         native_name = common.NATIVE_NAME
         module_hashes = {}
         module_snapshots = {}
@@ -448,8 +482,11 @@ def stage_frozen_runtime(helper_app: Path, native_producer: Path, native_sha256:
             'elapsed_seconds': round(time.monotonic() - (deadline - MAX_SECONDS), 3),
         }
         if selected is not None:
-            receipt['first_io_source_stage'] = selected.identity
+            stage_key = 'cooperative_stop_source_stage' if cooperative else 'first_io_source_stage'
+            receipt[stage_key] = selected.identity
             receipt['module_sha256'] = module_hashes
+        if pairing is not None:
+            receipt['cooperative_native_pair'] = pairing
         if continuous_runtime:
             receipt['continuous_runtime_profile'] = {
                 'profile': 'continuous-v1',
@@ -484,13 +521,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--native-producer', type=Path, required=True)
     parser.add_argument('--native-sha256', required=True)
     parser.add_argument('--output-root', type=Path, required=True)
-    parser.add_argument('--first-io-source-stage', type=Path,
+    stages = parser.add_mutually_exclusive_group()
+    stages.add_argument('--first-io-source-stage', type=Path,
                         help='authenticate and select the E119 qualified runtime modules')
+    stages.add_argument('--cooperative-stop-source-stage', type=Path,
+                        help='authenticate the runtime paired with the cooperative Stop reader')
+    parser.add_argument('--cooperative-native-build', type=Path,
+                        help='directory containing the matching audited BUILD_RECEIPT.json and unsigned PRODUCT')
     parser.add_argument('--continuous-runtime', action='store_true',
                         help='replace only the admitted 90-second entrypoint with the canonical runtime entrypoint')
     args = parser.parse_args(argv)
     try:
-        if args.first_io_source_stage is None:
+        _need((args.cooperative_stop_source_stage is None) == (args.cooperative_native_build is None),
+              'cooperative_requires_native_build')
+        if args.cooperative_stop_source_stage is not None:
+            result = stage_frozen_runtime(args.helper_app, args.native_producer,
+                                          args.native_sha256, args.output_root,
+                                          cooperative_stop_source_stage=args.cooperative_stop_source_stage,
+                                          cooperative_native_build=args.cooperative_native_build,
+                                          continuous_runtime=args.continuous_runtime)
+        elif args.first_io_source_stage is None:
             if args.continuous_runtime:
                 raise FrozenStageError('continuous_requires_first_io_stage')
             result = stage_frozen_runtime(args.helper_app, args.native_producer,

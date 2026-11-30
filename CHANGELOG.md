@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.0-preview.3] - Source preview
+
+- Added a cooperative Stop profile for the managed USB reader. A private pipe carries the ordinary Stop request. Failed and short HID writes remain visible as read errors. The packager checks the signed reader against its audited unsigned build and the matching runtime sources.
+- Added managed monitoring to the app's source selector and estimates of session energy in Wh with the time covered by valid power samples.
+- Updated the open-source distribution checklist and identified the bootloader sections used by the frozen helper. App and widget use bundle build 2.
+
 ## [0.1.0-preview.2] - Source preview
 
 - Added an opt-in continuous build profile alongside the 90-second diagnostic
