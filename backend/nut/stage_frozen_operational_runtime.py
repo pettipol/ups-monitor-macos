@@ -252,12 +252,20 @@ def _verify_cooperative_reader(native_raw, build_root: Path, selected, prepare):
     with tempfile.TemporaryDirectory(prefix='ups-reader-pair-') as folder:
         copy = Path(folder) / 'reader'
         copy.write_bytes(native_raw)
-        for flags in (['--verify', '--strict'], ['--remove-signature']):
+        def codesign(*flags: str) -> None:
             try:
                 subprocess.run(['/usr/bin/codesign', *flags, str(copy)], check=True, timeout=10,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             except (OSError, subprocess.SubprocessError) as error:
                 raise FrozenStageError('native_build_signature') from error
+        codesign('--verify', '--strict')
+        codesign('--remove-signature')
+        if copy.read_bytes() != product:
+            # Removing a larger timestamped signature may leave the expanded
+            # __LINKEDIT virtual size. Let codesign rebuild that layout on the
+            # disposable copy and still require the exact unsigned build bytes.
+            codesign('--force', '--sign', '-', '--timestamp=none')
+            codesign('--remove-signature')
         _need(copy.read_bytes() == product, 'native_build_payload')
     return {'build_receipt_sha256': _sha(report_raw), 'unsigned_sha256': _sha(product),
             'signed_sha256': _sha(native_raw)}

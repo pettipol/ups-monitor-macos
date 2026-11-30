@@ -251,7 +251,7 @@ class StageFrozenOperationalRuntimeTests(unittest.TestCase):
             stage.stage_frozen_runtime(self.helper, self.native, self.native_hash, self.root / 'bad-pair',
                                        cooperative_stop_source_stage=self.root)
 
-    def test_cooperative_pair_rejects_unrelated_product_after_signature_removal(self):
+    def _cooperative_pair_fixture(self):
         selected = type('Stage', (), {'identity': {'profile': 'cooperative-stop-v1'},
                                       'native_map': {'drivers/main.c': 'a' * 64}})()
         product = b'fixture unsigned reader'
@@ -260,9 +260,38 @@ class StageFrozenOperationalRuntimeTests(unittest.TestCase):
             'state': 'COMPILED_STATIC_AUDIT_ONLY', 'cooperative_stop_source_stage': selected.identity,
             'source_checkpoints': {'post_cooperative_stop': selected.native_map},
             'product': {'sha256': sha(product)}}))
-        with mock.patch.object(stage.subprocess, 'run'):
+        return selected, product
+
+    def test_cooperative_pair_normalizes_larger_signature_layout_on_copy(self):
+        selected, product = self._cooperative_pair_fixture()
+        signed = b'fixture reader with large signature'
+        sequence = []
+
+        def codesign(command, **kwargs):
+            sequence.append(command[1:-1])
+            candidate = Path(command[-1])
+            self.assertNotEqual(candidate, self.native)
+            self.assertNotEqual(candidate, self.root / 'PRODUCT')
+            if len(sequence) == 2:
+                candidate.write_bytes(b'fixture reader with expanded virtual size')
+            elif len(sequence) == 4:
+                candidate.write_bytes(product)
+
+        with mock.patch.object(stage.subprocess, 'run', side_effect=codesign):
+            receipt = stage._verify_cooperative_reader(signed, self.root, selected, prepare)
+        self.assertEqual(sequence, [['--verify', '--strict'], ['--remove-signature'],
+                                    ['--force', '--sign', '-', '--timestamp=none'], ['--remove-signature']])
+        self.assertEqual(receipt['unsigned_sha256'], sha(product))
+        self.assertEqual(receipt['signed_sha256'], sha(signed))
+        self.assertEqual((self.root / 'PRODUCT').read_bytes(), product)
+
+    def test_cooperative_pair_rejects_payload_mutation_after_signature_normalization(self):
+        selected, product = self._cooperative_pair_fixture()
+        mutated = product[:-1] + bytes([product[-1] ^ 1])
+        with mock.patch.object(stage.subprocess, 'run') as codesign:
             with self.assertRaisesRegex(stage.FrozenStageError, 'native_build_payload'):
-                stage._verify_cooperative_reader(b'wrong reader', self.root, selected, prepare)
+                stage._verify_cooperative_reader(mutated, self.root, selected, prepare)
+        self.assertEqual(codesign.call_count, 4)
 
     def test_continuous_frozen_staging_changes_only_canonical_entrypoint(self):
         self._first_io_fixture('first-io-continuous', continuous_runtime=True)

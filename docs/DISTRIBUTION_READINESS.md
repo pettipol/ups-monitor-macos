@@ -53,6 +53,26 @@ the stapled ticket and Gatekeeper assessment; it does not replace opening the
 release through Finder and checking Start, Stop and the widget as described
 above.
 
+The manual [second-Mac verification workflow](../.github/workflows/verify-distributed-app.yml)
+checks the fixed-name arm64 ZIP against a supplied SHA-256, runs the static
+Developer ID/notarization/Gatekeeper verifier, then installs into a run-specific
+`~/Applications` path and opens normally only when a GUI session is available.
+It marks the installed copy with a quarantine attribute and repeats strict
+signature, ticket and Gatekeeper checks on that path before opening it. It
+confirms the launched process belongs to that exact bundle, checks WidgetKit
+extension registration, and requests a normal quit. It does not render the
+widget or access UPS hardware. Dispatch it from `main`; release tags
+derive the required asset name (for example,
+`v0.1.0-preview.4-acceptance` expects
+`UPS-Monitor-0.1.0-preview.4-macOS-arm64.zip`). A draft release may not be
+visible to the workflow's read-only token. For a prepublication run, the
+repository owner can supply a short-lived download URL through the optional
+`UPS_ACCEPTANCE_DOWNLOAD_URL` Actions secret. The workflow accepts only the
+two GitHub asset CDN hosts, follows no redirects, and still requires the ZIP
+digest. Actions artifacts in this public repository are readable by other
+users with repository access and are not a private prepublication channel.
+The workflow provides no permission to publish or edit releases.
+
 The [E122 recipient addendum](source-delivery/e122-first-io-2026-11-21/START_HERE.md)
 pairs the current public build sources with the corrected first-IO source
 companion and the private package's recorded identities. It includes the
