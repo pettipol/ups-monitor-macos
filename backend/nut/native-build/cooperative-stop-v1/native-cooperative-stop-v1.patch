@@ -1,0 +1,76 @@
+--- a/drivers/main.c
++++ b/drivers/main.c
+@@ -38,6 +38,9 @@
+ 
+ #ifndef WIN32
+ # include <grp.h>
++# ifdef MLINK_HIDAPI_OPERATIONAL_V2
++#  include <poll.h>
++# endif
+ #endif	/* !WIN32 */
+ #include <fcntl.h>
+ #include <sys/types.h>
+@@ -2187,6 +2190,32 @@
+ 
+ static volatile sig_atomic_t guarded_dump_signal = 0;
+ 
++#ifdef MLINK_HIDAPI_OPERATIONAL_V2
++static int guarded_dump_stop_pipe = 0;
++
++static int guarded_dump_arm_stop_pipe(void)
++{
++	const char *enabled = getenv("UPS_MONITOR_STOP_PIPE");
++	struct stat input;
++
++	if (enabled == NULL) return 0;
++	if (strcmp(enabled, "1") != 0 || fstat(STDIN_FILENO, &input) != 0
++	 || !S_ISFIFO(input.st_mode)) return -1;
++	guarded_dump_stop_pipe = 1;
++	return 0;
++}
++
++/* The supervisor never writes data. Its sole writer closing latches a
++ * request without delivering a signal to the synchronous HID caller. */
++static int guarded_dump_stop_pipe_requested(void)
++{
++	struct pollfd control = {STDIN_FILENO, POLLIN, 0};
++
++	return guarded_dump_stop_pipe && poll(&control, 1, 0) > 0
++		&& (control.revents & POLLHUP) != 0;
++}
++#endif
++
+ static void guarded_dump_signal_handler(int sig)
+ {
+ 	guarded_dump_signal = sig;
+@@ -2194,6 +2223,9 @@
+ 
+ int nut_guarded_dump_signal_requested(void)
+ {
++#ifdef MLINK_HIDAPI_OPERATIONAL_V2
++	if (guarded_dump_stop_pipe_requested()) return 1;
++#endif
+ 	return guarded_dump_signal != 0;
+ }
+ 
+@@ -2221,7 +2253,7 @@
+ 
+ static void exit_if_guarded_dump_signal_requested(void)
+ {
+-	if (guarded_dump_signal != 0) {
++	if (nut_guarded_dump_signal_requested()) {
+ #ifdef MLINK_HIDAPI_OPERATIONAL_V2
+ 		/* The v2 driver owns STOP/finish/end emission even during startup.
+ 		 * Its shared guard observes this same signal before every host call. */
+@@ -2841,6 +2873,11 @@
+ 		if (setup_guarded_dump_signals() != 0) {
+ 			fatal_with_errno(EXIT_FAILURE, "Can't set up guarded dump termination signals");
+ 		}
++#ifdef MLINK_HIDAPI_OPERATIONAL_V2
++		if (testvar("monitor_stream_v2") && guarded_dump_arm_stop_pipe() != 0) {
++			fatalx(EXIT_FAILURE, "Invalid operational stop pipe");
++		}
++#endif
+ 		exit_if_guarded_dump_signal_requested();
+ # endif	/* WIN32 */
+ 	}

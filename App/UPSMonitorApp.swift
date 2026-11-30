@@ -81,6 +81,22 @@ private struct MonitorMenu: View {
                 Text(model.isManagedMode ? model.managedSessionTitle : model.syntheticModeTitle)
                     .font(.caption).foregroundStyle(.orange).padding(.top, 10)
             }
+            if model.canReturnToAppleFromManagedMode {
+                Picker("Monitoring mode", selection: Binding(
+                    get: { MonitorBackend.managedOperational },
+                    set: { backend in
+                        if backend == .apple { Task { await model.useAppleBackend() } }
+                    }
+                )) {
+                    Text("Apple").tag(MonitorBackend.apple)
+                    Text("Managed").tag(MonitorBackend.managedOperational)
+                }
+                .pickerStyle(.segmented).padding(.horizontal, 10).padding(.top, 8)
+                .disabled(model.backendTransition || model.managedStopInProgress || model.isQuitting)
+                if let message = model.managedOperationalAvailabilityMessage ?? model.operationMessage {
+                    Text(message).font(.caption2).foregroundStyle(.secondary).padding(.horizontal, 10)
+                }
+            }
             if model.isManagedMode {
                 ManagedSessionControls(model: model).padding(10)
             }
@@ -113,31 +129,39 @@ private struct MonitorWindow: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 16) {
-                if model.isSyntheticMode || model.isManagedMode {
+                if model.isSyntheticMode || (model.isManagedMode && !model.canReturnToAppleFromManagedMode) {
                     Label(model.isManagedMode ? model.managedSessionTitle : model.syntheticModeTitle, systemImage: "bolt.horizontal.circle")
                 } else {
                     Picker("Backend", selection: Binding(
-                        get: { model.backend },
+                        get: { model.isManagedOperationalMode ? .managedOperational : model.backend },
                         set: { backend in
                             if backend == .nut { model.showsNUTSettings = true }
                             else if backend == .supervisedSession { model.chooseSupervisedSessionDirectory() }
+                            else if backend == .managedOperational { Task { await model.selectManagedOperationalMode() } }
                             else { Task { await model.useAppleBackend() } }
                         }
                     )) {
-                        Text("Apple").tag(MonitorBackend.apple)
-                        Text("Local NUT").tag(MonitorBackend.nut)
-                        Text("USB session").tag(MonitorBackend.supervisedSession)
+                        if !model.isManagedMode || model.canReturnToAppleFromManagedMode {
+                            Text("Apple").tag(MonitorBackend.apple)
+                        }
+                        if !model.isManagedMode {
+                            Text("Local NUT").tag(MonitorBackend.nut)
+                            Text("USB session").tag(MonitorBackend.supervisedSession)
+                        }
+                        Text("Managed").tag(MonitorBackend.managedOperational)
                     }
                     .pickerStyle(.segmented)
-                    .frame(width: 220)
-                    .disabled(model.backendTransition)
-                    Button {
-                        model.showsNUTSettings = true
-                    } label: { Image(systemName: "gearshape") }
-                    .help("Local NUT settings")
-                    .accessibilityLabel("Local NUT settings")
-                    .disabled(model.backendTransition)
-                    if model.backendTransition { ProgressView().controlSize(.small) }
+                    .frame(width: model.isManagedMode ? 180 : 320)
+                    .disabled(model.backendTransition || model.managedStopInProgress || model.isQuitting)
+                    if !model.isManagedMode {
+                        Button {
+                            model.showsNUTSettings = true
+                        } label: { Image(systemName: "gearshape") }
+                        .help("Local NUT settings")
+                        .accessibilityLabel("Local NUT settings")
+                        .disabled(model.backendTransition)
+                    }
+                    if model.backendTransition || model.managedStopInProgress || model.isQuitting { ProgressView().controlSize(.small) }
                 }
                 Spacer(minLength: 8)
                 if model.isManagedMode { ManagedSessionControls(model: model) }
@@ -202,6 +226,13 @@ private struct MonitorWindow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 8)
+            }
+
+            if let message = model.managedOperationalAvailabilityMessage {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(.orange)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 18).padding(.vertical, 6)
             }
 
             if let message = model.alerts.message {
@@ -280,9 +311,21 @@ private struct ManagedSessionControls: View {
             Text(model.managedSessionMessage).font(.caption).foregroundStyle(.orange)
             HStack {
                 Button(model.managedSessionStartTitle) { Task { await model.startManagedSession() } }
-                    .disabled(model.managedSyntheticSession.attempted || model.backendTransition)
+                    .disabled(model.isManagedOperationalMode ? !model.canStartManagedOperationalSession
+                        : model.managedSyntheticSession.attempted || model.backendTransition)
                 Button("Stop session") { Task { await model.stopManagedSession() } }
                     .disabled(!model.managedSyntheticSession.canStop)
+            }
+            Text("Stop asks the reader to finish, verifies cleanup and releases its connection; it sends no UPS control command.")
+                .font(.caption2).foregroundStyle(.secondary)
+            if model.isManagedOperationalMode && model.managedSyntheticSession.cleanupResolved
+                && [.completed, .stopped, .failed].contains(model.managedSyntheticSession.state) {
+                Text("Start creates a fresh session after cleanup was confirmed.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if !model.managedSyntheticSession.cleanupResolved
+                        && model.managedSyntheticSession.state == .unresolved {
+                Text("Ownership is unresolved; another session cannot start.")
+                    .font(.caption).foregroundStyle(.orange)
             }
         }
     }

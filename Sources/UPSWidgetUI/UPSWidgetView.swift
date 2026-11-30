@@ -91,6 +91,14 @@ public struct UPSWidgetView: View {
                     metricCell(UPSWidgetPresentation.mediumMetricTitle(id), id: id, snapshot: snapshot)
                 }
             }
+            if let energy = UPSWidgetPresentation.energySummary(payload: payload, date: date) {
+                Text(energy)
+                    .font(.caption2.weight(.medium))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .accessibilityLabel(energy)
+            }
         }
         .frame(maxHeight: .infinity, alignment: .top)
     }
@@ -160,9 +168,12 @@ public struct UPSWidgetView: View {
             )
             Text("Captured \(timestamp)")
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
             Spacer(minLength: 4)
-            Text(snapshot.capturedAt, style: .relative)
+            Text(UPSWidgetPresentation.ageLabel(snapshot, date: date))
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: 92, alignment: .trailing)
         }
         .font(.caption2)
         .foregroundStyle(.secondary)
@@ -182,7 +193,7 @@ public struct UPSWidgetView: View {
                 .minimumScaleFactor(0.8)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, minHeight: 35, maxHeight: 35, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 40, maxHeight: 40, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(UPSMonitorFormatters.metricName(id))
         .accessibilityValue(UPSWidgetPresentation.metricValue(id, in: snapshot))
@@ -294,6 +305,13 @@ enum UPSWidgetPresentation {
         case .stopped: prefix = "Stopped · stale"
         }
         return "\(prefix) · \(capturedLineState(snapshot))"
+    }
+
+    static func energySummary(payload: WidgetSnapshot?, date: Date) -> String? {
+        guard let payload, let energy = payload.estimatedEnergyWh,
+              let coverage = payload.energyCoverageSeconds else { return nil }
+        let freshness = isStale(payload: payload, date: date) ? " · stale" : ""
+        return "Estimated energy \(number(energy)) Wh · \(runtime(coverage).0.formatted(.number.precision(.significantDigits(1...4)))) \(runtime(coverage).1) covered\(freshness)"
     }
 
     static func isStale(payload: WidgetSnapshot?, date: Date) -> Bool {

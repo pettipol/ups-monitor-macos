@@ -1,5 +1,12 @@
 # Energy Estimate UI
 
+In the managed USB profile the app integrates valid active-power samples
+for the selected UPS. It shows estimated Wh and the time represented by
+the accepted sample intervals. A missing interval contributes neither Wh nor
+covered time. Stop retains the completed session's estimate. A new session
+starts a new estimate. The medium widget includes the estimate and coverage
+when they are available. Its capture time and stale indication remain visible.
+
 `UPSEnergySummaryView` is a pure presentation of the two in-memory
 `MonitorEnergyEstimate` values supplied by its caller. It performs no reads,
 integration, persistence, or export itself. The channel names are `Input` and

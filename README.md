@@ -13,7 +13,7 @@
 
 **A local-first, read-only UPS monitor for macOS.** It combines Apple power-source observations with an optional user-configured Network UPS Tools (NUT) client path, and presents available readings in a menu-bar app, details window, local history, and a WidgetKit extension.
 
-> **Source preview · `0.1.0-preview.2`**
+> **Source preview · `0.1.0-preview.3`**
 >
 > On one APC Smart-UPS C 1500, the advanced app and its medium desktop widget
 > displayed readings from a real USB session. The app polls about every five
@@ -24,6 +24,14 @@
 > The one-hour trial captured 722 consecutive samples. At Stop the reader released
 > USB and returned an error. The app reported the failure and quit normally.
 > The advanced continuous mode remains a development preview.
+
+The current candidate adds a managed-reader choice to the regular app and
+shows estimated energy in Wh with its measurement coverage. The included
+reader must match the app's compiled manifest pin for Start to be available.
+The [cooperative Stop profile](backend/nut/native-build/cooperative-stop-v1/README.md)
+preserves USB errors and includes a synthetic replay for interrupted reads.
+
+![Medium UPS widget with power, voltage and estimated energy, using synthetic data](docs/images/managed-energy-widget-synthetic.png)
 
 ## What It Measures
 
@@ -97,8 +105,8 @@ The hosted [CI run 44925373618](https://github.com/pettipol/ups-monitor-macos/ac
 
 Both hosted jobs also passed on 2026-11-22 for draft PR head
 `9ce532810751737d429bf5088c258903f9c2c44f`, with tested tree
-`297e66fdada7ad7c021284c7fdfc7902d8178c86`. Hosted CI for the
-`0.1.0-preview.2` candidate is pending. [CI run 44967531283](https://github.com/pettipol/ups-monitor-macos/actions/runs/44967531283)
+`297e66fdada7ad7c021284c7fdfc7902d8178c86`. Both jobs subsequently passed on
+main for the published `0.1.0-preview.2` source. [November 22 run](https://github.com/pettipol/ups-monitor-macos/actions/runs/44967531283) · [preview.2 main run](https://github.com/pettipol/ups-monitor-macos/actions/runs/46442004415)
 
 A separate complete synthetic package composition used a frozen 504-file source
 tree (5,787,739 bytes) and completed 25 bounded commands in 57.314 seconds.
@@ -162,7 +170,7 @@ It emits sanitized JSON with opaque process-local source IDs. It does not open U
 
 ## Project Status
 
-The candidate source version is `0.1.0-preview.2`. Hosted CI covers synthetic tests, release builds, plist checks and an ad-hoc signature check. The timed continuity simulation requires `UPS_CONTINUITY_SIM_ROOT` to point to a private writable directory and runs separately from the default CI. See the [CI record](docs/CI.md) for earlier runs, toolchain and skipped checks.
+The candidate source version is `0.1.0-preview.3`. Hosted CI covers synthetic tests, release builds, plist checks and an ad-hoc signature check. The timed continuity simulation requires `UPS_CONTINUITY_SIM_ROOT` to point to a private writable directory and runs separately from the default CI. See the [CI record](docs/CI.md) for earlier runs, toolchain and skipped checks.
 
 The [H16 trial](docs/COMPATIBILITY.md#smc1500i-continuous-app-and-widget) covers the signed local development app and its desktop widget. A downloadable app still requires a review of the components actually bundled, distribution signing, notarization and installation testing on an independent compatible Mac. See the [release checklist](docs/RELEASE_CHECKLIST.md).
 

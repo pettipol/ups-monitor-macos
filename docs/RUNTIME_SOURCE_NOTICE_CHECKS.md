@@ -39,6 +39,20 @@ wheel or reconstructed PyInstaller tag tree. These results concern this hook
 and its retained source and notice inputs; they do not establish that the
 entire helper is otherwise unmodified.
 
+## arm64 bootloader in the continuous helper
+
+The helper staged on 2026-11-30 has the same SHA-256 as the E122 helper
+above. The project specification selects the console loader, with debugging
+disabled and arm64 as the target. A static comparison extracted that slice
+from `PyInstaller/bootloader/Darwin-64bit/run` in the locked wheel and read
+the corresponding Mach-O sections from the helper. All ten file-backed
+sections had identical names, sizes and SHA-256 digests, including
+`__TEXT,__text`. The debug bootloader's instruction section differed in the
+control comparison. This identifies the exact upstream wheel code and data
+sections used in the helper. The comparison excluded load commands, padding,
+signatures and the appended application archive. The wheel's license text and
+the runtime hook checks above apply to this helper.
+
 ## OpenSSL 3.5.9 source and retained license
 
 | Item | Pinned observation |

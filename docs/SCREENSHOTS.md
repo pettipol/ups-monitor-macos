@@ -1,5 +1,11 @@
 # Screenshots and Visual Evidence
 
+![Medium UPS widget showing estimated energy and covered time alongside active and apparent power](images/managed-energy-widget-synthetic.png)
+
+Preview.3 medium widget rendered offscreen at 329 × 155 points. The fixture
+supplies 180 W, 18 Wh and six minutes of coverage. This image demonstrates
+the layout and unit labels using synthetic data.
+
 Initial app captures were reviewed on 2026-10-08; the compact widget preview
 was added on 2026-10-11 and the archive import capture on 2026-10-24.
 These are original project artifacts, not

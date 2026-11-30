@@ -21,13 +21,15 @@ synthetic PNG images plus a JSON manifest. Choose a dedicated location for each
 run; the helper never overwrites or cleans up prior output. It accepts no data
 source, snapshot file, app configuration, or arbitrary scenario arguments.
 
-The current source matrix contains sixteen chosen canvases:
+The current source matrix contains eighteen chosen canvases:
 
 | File | Scenario | Canvas |
 |---|---|---:|
 | `widget-small-dark-stale-standard.png` | stale, dark, ordinary text-size environment | 180 x 180 points |
 | `widget-small-dark-stale-accessibility.png` | same fixture with accessibility text-size environment requested | 180 x 180 points |
 | `widget-medium-light-current.png` | current, light, ordinary text size | 380 x 180 points |
+| `widget-medium-light-energy-estimate.png` | synthetic UPS with 180 W, estimated 18 Wh and six minutes covered | 380 x 180 points |
+| `widget-medium-compact-energy-estimate.png` | same energy fixture in a compact medium view with 12-point inset | 329 x 155 points |
 | `widget-medium-dark-large-power.png` | dark, very large synthetic W and VA readings | 380 x 180 points |
 | `widget-small-light-no-sources.png` | light, no-source/missing-data state | 180 x 180 points |
 | `widget-medium-compact-rich.png` | compact medium, light, populated readings, inset 16 points | 329 x 155 points |
@@ -45,9 +47,10 @@ The current source matrix contains sixteen chosen canvases:
 These dimensions are probe inputs, not claims about system WidgetKit family
 dimensions. The manifest records the exact scenario and synthetic capture and
 presentation timestamps used for each image, plus actual render time, locale,
-and time zone. Relative-date text uses the host clock and locale, so pixels are
-not deterministic even though fixture inputs are fixed. The accessibility size
-is an environment request; the renderer or macOS may not honor it identically.
+and time zone. Relative-age text uses the fixture presentation date and host
+locale; locale-dependent number and date formatting can vary between systems.
+The accessibility size is an environment request; the renderer or macOS may not
+honor it identically.
 
 The widget/menu `ProgressView` can appear as a renderer placeholder (the
 initial review showed a yellow blocked bar). That is an `ImageRenderer` limitation,

@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import UPSEnergy
 @testable import UPSRuntime
 @testable import UPSAppHost
 
@@ -81,11 +82,11 @@ final class ManagedOperationalAppTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(timeline.now, 11)
         XCTAssertEqual(controller.state, .active)
         XCTAssertEqual(fake.starts, 1)
-        XCTAssertTrue(model.operationMessage?.contains("history, energy estimates and alerts are disabled") == true)
+        XCTAssertTrue(model.operationMessage?.contains("history and alerts are disabled; active-power energy estimates are enabled") == true)
         let quit = await model.prepareToQuit()
         XCTAssertTrue(quit)
-        XCTAssertTrue(model.energyEstimates.isEmpty,
-                      "Quit must leave energy estimates disabled for a supervised operational session")
+        XCTAssertTrue(model.energyEstimates.allSatisfy { $0.state == .unavailable && $0.energyWh == nil },
+                      "Quit must preserve only unavailable summaries when no eligible power was observed")
         XCTAssertFalse(model.recordsHistory)
         XCTAssertFalse(model.canExportEnergy)
         XCTAssertGreaterThan(fake.stopRequests, 0)

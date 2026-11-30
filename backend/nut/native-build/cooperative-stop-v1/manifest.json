@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "profile": "cooperative-stop-v1",
+  "first_io_manifest_sha256": "a9350f0674a7f2aa26b61ad186e37d9d77204fa7ab672a65c4dadf066907c064",
+  "patches": {
+    "native-cooperative-stop-v1.patch": "5ea66202323b353d6e60feedbeb5db55d2ae76b7de4ee721448947d9cf6cc7bc",
+    "runtime-cooperative-stop-v1.patch": "8d02de33ac2c30719e0005ebc8dce249a35a9782d1b4fd5225b4e0dd6b6af672"
+  },
+  "native_delta": {
+    "drivers/main.c": {
+      "before": "11a8d2470dc326a599cdb28a0a30881b935ce4d831416f659e73d3a27ea3ea75",
+      "after": "8504a62930047c0e1026bc239c8245edee92a115036b906d33120fd389e7a2c8"
+    }
+  },
+  "runtime_delta": {
+    "managed_operational_entrypoint.py": {
+      "before": "ff983b91008d8eaaa13e61dc894ffbe0e96984b7df9bbde1e187df245fb0cc95",
+      "after": "d89e56de325acd325f29a12596c50f4466e10521d6924e8bec868a1204f07ac3"
+    },
+    "operational_capture.py": {
+      "before": "e1cce4aff99ed16364b72486e69d52e1f855508599c66ab1e991f257dcc62fca",
+      "after": "c1fb03bc53366a45d5cbfc2d7b5c1685e9c9fbc3aec638305f1e3167de7f741d"
+    },
+    "process_deadline.py": {
+      "before": "209d862bf4ec25aa501c04099b9dc9c3924d43bd41cafb54406c08510b064a6a",
+      "after": "33013fec9d3cdc69647b304a3193cde70f340d8482023c7546a4fc7dbf4fb277"
+    }
+  },
+  "native_postimage_map_sha256": "18b1a4849e5410d7bc7e4a708be3cc1b54920b02b00bbcf4e221a91b7bcef5b0",
+  "runtime_postimage_map_sha256": "260ef45acbb4a08da6f98ba1ed1812363c069c47a91f42a28360e660cc278dfa"
+}

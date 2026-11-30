@@ -193,9 +193,17 @@ class FreshBuildTests(unittest.TestCase):
         self.assertIn("generated/include/nut_version.h", work.receipt["unretained_artifacts"])
 
     def test_first_io_overlay_changes_only_three_selected_files_and_returns_full_map(self) -> None:
+        self._check_overlay(False)
+
+    def test_cooperative_overlay_requires_main_and_preserves_other_sources(self) -> None:
+        self._check_overlay(True)
+
+    def _check_overlay(self, cooperative: bool) -> None:
         source = self.root / "first-io-source"
         delta_names = ("drivers/apcmicrolink-hidapi-session.h", "drivers/apcmicrolink-hidapi-shared.c",
                        "drivers/apcmicrolink.c")
+        if cooperative:
+            delta_names += ("drivers/main.c",)
         base = {f"drivers/file-{i:03}.c": fresh.digest(f"base-{i}".encode()) for i in range(7)}
         base.update({name: fresh.digest(("base-" + name).encode()) for name in delta_names})
         vendor = {f"vendor-{i}.h": fresh.digest(f"vendor-vendor-{i}.h".encode()) for i in range(8)}
@@ -211,11 +219,13 @@ class FreshBuildTests(unittest.TestCase):
         post = dict(base); post.update({name: fresh.digest(raw) for name, raw in overlay.items()})
         selected = SimpleNamespace(native_base_map=base, native_map=post,
                                    native_overlay=overlay, vendor_map=vendor)
-        result = fresh.apply_first_io_source_overlay(source, selected, vendor)
+        with self.assertRaisesRegex(ValueError, "overlay key set mismatch"):
+            fresh.apply_first_io_source_overlay(source, selected, vendor, cooperative=not cooperative)
+        result = fresh.apply_first_io_source_overlay(source, selected, vendor, cooperative=cooperative)
         self.assertEqual(result, post)
         actual = {name: fresh.digest(fresh.read_file(source / name)) for name in base}
         self.assertEqual(actual, post)
-        self.assertEqual(sum(base[name] != actual[name] for name in base), 3)
+        self.assertEqual(sum(base[name] != actual[name] for name in base), len(delta_names))
         self.assertEqual({name: fresh.digest(fresh.read_file(source / fresh.VENDOR_016 / name))
                           for name in vendor}, vendor)
 

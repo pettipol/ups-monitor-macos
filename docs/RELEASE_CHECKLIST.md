@@ -8,6 +8,16 @@ Preparation evidence: [CI configuration](CI.md), [validation sequence](VALIDATIO
 [data policy](../PRIVACY.md) and [license inventory](../THIRD_PARTY_NOTICES.md).
 Their presence does not automatically clear any gate below.
 
+## Continuous managed reader, preview.3
+
+| Step | Acceptance evidence |
+|---|---|
+| Build the reader and its matching runtime | Fresh native build on Apple silicon, seven generated inputs, full source checkpoints, successful link audit. The frozen stager verifies the signed reader against the audited unsigned bytes and pins all nine runtime modules. [Build and replay](../backend/nut/native-build/cooperative-stop-v1/README.md) |
+| Exercise Stop at the USB write boundary | The synthetic barrier covers cancellation before the ordinary write, a full write, a short write, a failed write and a stuck write. Check ordinary exit or error, EOF and release of the process group. Record real Stop separately. |
+| Verify energy and the UI | Feed known watts and elapsed times. Check Wh, covered duration, a gap, Stop and a new session. Open from Finder, select Managed, Start, Stop and Start again. Verify the medium widget's energy, capture age and stopped state. |
+| Confirm on the SMC1500I | With the operator's window confirmed, record samples and app/widget state. Verify a receipt tied to this launch, normal native exit, both EOFs, process group gone and the owner marker released. Start the second session only after these checks pass. Stop and Quit, and retain both receipts. |
+| Publish the download | Supply corresponding sources, licenses, change notices and checksums beside the signed app. Keep the notary result and the ticket. Verify the downloaded, stapled app on another compatible Mac and identify the exact archive digest tested. [Distribution procedure](DISTRIBUTION_READINESS.md#open-source-distribution-of-the-continuous-monitor) |
+
 ## Foundation
 
 The [E89 local candidate check](LOCAL_VALIDATION_2026-11-19.md) verifies the

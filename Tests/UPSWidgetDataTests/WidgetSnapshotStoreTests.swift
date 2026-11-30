@@ -69,6 +69,28 @@ private func fixtureDirectory() -> URL {
     #expect(throws: (any Error).self) { try decoder.decode(WidgetSnapshot.self, from: invalid) }
 }
 
+@Test func energyFieldsRoundTripAndLegacyPayloadsDecodeWithoutThem() throws {
+    let encoder = JSONEncoder()
+    let decoder = JSONDecoder()
+    let enriched = WidgetSnapshot(publishedAt: widgetNow, acquisition: .active, maximumAge: 60,
+                                  snapshot: monitorSample(), estimatedEnergyWh: 2.5,
+                                  energyCoverageSeconds: 30)
+    #expect(try decoder.decode(WidgetSnapshot.self, from: encoder.encode(enriched)) == enriched)
+
+    let legacyData = try encoder.encode(widgetPayload())
+    var legacy = try #require(JSONSerialization.jsonObject(with: legacyData) as? [String: Any])
+    legacy.removeValue(forKey: "estimatedEnergyWh")
+    legacy.removeValue(forKey: "energyCoverageSeconds")
+    let decodedLegacy = try decoder.decode(WidgetSnapshot.self, from: JSONSerialization.data(withJSONObject: legacy))
+    #expect(decodedLegacy.estimatedEnergyWh == nil)
+    #expect(decodedLegacy.energyCoverageSeconds == nil)
+
+    #expect(throws: WidgetSnapshotValidationError.invalidEnergyEstimate) {
+        try WidgetSnapshot(publishedAt: widgetNow, acquisition: .active, maximumAge: 60,
+                           snapshot: monitorSample(), estimatedEnergyWh: 1).validate()
+    }
+}
+
 @Test func storePreservesSubsecondDates() async throws {
     let directory = fixtureDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }

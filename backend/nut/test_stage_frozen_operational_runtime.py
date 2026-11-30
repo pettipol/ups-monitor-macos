@@ -146,7 +146,7 @@ class StageFrozenOperationalRuntimeTests(unittest.TestCase):
                                            first_io_source_stage=source_stage)
         self.assertEqual(raised.exception.code, 'overlapping_inputs')
 
-    def _first_io_fixture(self, output_name, mutation=None, *, continuous_runtime=False):
+    def _first_io_fixture(self, output_name, mutation=None, *, continuous_runtime=False, cooperative=False):
         source_stage = self.root / f'{output_name}-source-stage'
         source_stage.mkdir(mode=0o700)
         runtime_root = source_stage / 'runtime'
@@ -161,7 +161,8 @@ class StageFrozenOperationalRuntimeTests(unittest.TestCase):
             target = runtime_root / name
             target.write_bytes(raw); target.chmod(0o600)
             module_map[name] = sha(raw)
-        identity = {'profile': 'first-io-v1', 'source_receipt_sha256': 'a' * 64}
+        profile = 'cooperative-stop-v1' if cooperative else 'first-io-v1'
+        identity = {'profile': profile, 'source_receipt_sha256': 'a' * 64}
         selected = type('Selected', (), {'runtime_root': runtime_root,
             'runtime_map': module_map, 'identity': identity})()
         def admit(_path, _backend):
@@ -174,7 +175,8 @@ class StageFrozenOperationalRuntimeTests(unittest.TestCase):
         original_loader = prepare._load_source
 
         def loader(name, path):
-            if name == 'first_io_source_stage_validator':
+            expected = 'cooperative_stop_source_validator' if cooperative else 'first_io_source_stage_validator'
+            if name == expected:
                 return validator
             return original_loader(name, path)
 
@@ -206,11 +208,16 @@ class StageFrozenOperationalRuntimeTests(unittest.TestCase):
                 self.assertEqual(receipt['state'], 'STAGING_FAILED_PARTIAL_PRESERVED')
                 self.assertNotIn('first_io_source_stage', receipt)
                 return
-            receipt = stage.stage_frozen_runtime(self.helper, self.native, self.native_hash, output,
-                                                 first_io_source_stage=source_stage,
-                                                 continuous_runtime=continuous_runtime)
+            stage_key = 'cooperative_stop_source_stage' if cooperative else 'first_io_source_stage'
+            options = {stage_key: source_stage}
+            if cooperative:
+                options['cooperative_native_build'] = self.root
+            with mock.patch.object(stage, '_verify_cooperative_reader', return_value={'signed_sha256': self.native_hash}) as verify:
+                receipt = stage.stage_frozen_runtime(self.helper, self.native, self.native_hash, output,
+                                                     **options, continuous_runtime=continuous_runtime)
+            self.assertEqual(verify.call_count, int(cooperative))
         self.assertEqual(receipt['state'], 'STAGED_FROZEN_NOT_EXECUTED')
-        self.assertEqual(receipt['first_io_source_stage'], identity)
+        self.assertEqual(receipt[stage_key], identity)
         manifest = json.loads((output / 'stage/Contents' / frozen.MANIFEST_PATH).read_bytes())
         expected_map = dict(module_map)
         if continuous_runtime:
@@ -230,6 +237,32 @@ class StageFrozenOperationalRuntimeTests(unittest.TestCase):
 
     def test_first_io_frozen_staging_binds_identity_and_exact_manifest_map(self):
         self._first_io_fixture('first-io-positive')
+
+    def test_cooperative_stop_stages_all_nine_selected_modules(self):
+        self._first_io_fixture('cooperative-stop', cooperative=True)
+
+    def test_cooperative_stop_refuses_legacy_continuous_override(self):
+        with self.assertRaisesRegex(stage.FrozenStageError, 'conflicting_source_profiles'):
+            stage.stage_frozen_runtime(self.helper, self.native, self.native_hash, self.root / 'conflict',
+                                       cooperative_stop_source_stage=self.root, continuous_runtime=True)
+
+    def test_cooperative_profile_requires_a_native_build_receipt(self):
+        with self.assertRaisesRegex(stage.FrozenStageError, 'cooperative_requires_native_build'):
+            stage.stage_frozen_runtime(self.helper, self.native, self.native_hash, self.root / 'bad-pair',
+                                       cooperative_stop_source_stage=self.root)
+
+    def test_cooperative_pair_rejects_unrelated_product_after_signature_removal(self):
+        selected = type('Stage', (), {'identity': {'profile': 'cooperative-stop-v1'},
+                                      'native_map': {'drivers/main.c': 'a' * 64}})()
+        product = b'fixture unsigned reader'
+        (self.root / 'PRODUCT').write_bytes(product)
+        (self.root / 'BUILD_RECEIPT.json').write_text(json.dumps({
+            'state': 'COMPILED_STATIC_AUDIT_ONLY', 'cooperative_stop_source_stage': selected.identity,
+            'source_checkpoints': {'post_cooperative_stop': selected.native_map},
+            'product': {'sha256': sha(product)}}))
+        with mock.patch.object(stage.subprocess, 'run'):
+            with self.assertRaisesRegex(stage.FrozenStageError, 'native_build_payload'):
+                stage._verify_cooperative_reader(b'wrong reader', self.root, selected, prepare)
 
     def test_continuous_frozen_staging_changes_only_canonical_entrypoint(self):
         self._first_io_fixture('first-io-continuous', continuous_runtime=True)

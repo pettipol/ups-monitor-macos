@@ -1,0 +1,100 @@
+--- a/operational_capture.py
++++ b/operational_capture.py
+@@ -397,7 +397,7 @@
+                 cancel_event=cancel_event, on_stdout=owner.accept,
+                 startup_timeout_seconds=35.0, progress_timeout_seconds=15.0,
+                 termination_grace_seconds=2.0, private_nut_environment=True,
+-                dependency_pins=dependency_pins,
++                dependency_pins=dependency_pins, cooperative_stop=True,
+             )
+         except Exception:
+             owner.fail("runner_error")
+--- a/process_deadline.py
++++ b/process_deadline.py
+@@ -1180,6 +1180,7 @@
+     termination_grace_seconds: float = 2.0,
+     private_nut_environment: bool = False,
+     dependency_pins: tuple[DependencyPin, ...] = (),
++    cooperative_stop: bool = False,
+ ) -> StreamingRunResult:
+     """Own one session without an overall deadline or raw output persistence.
+ 
+@@ -1187,6 +1188,8 @@
+     admitting its terminal record. Cancellation cannot interrupt a callback.
+     Unresolved ownership is retained in the single module slot, and subsequent
+     operational calls fail closed. V1 execution remains independent.
++    With cooperative_stop, the pinned producer accepts closure of its stdin
++    pipe before any signal escalation for a cancellation.
+     """
+     global _retained_streaming_owner
+     from bounded_stream_dispatch import BoundedStreamDispatch
+@@ -1201,7 +1204,8 @@
+             or startup_timeout_seconds <= 0
+             or not _bounded_number(progress_timeout_seconds, 0.0, 600.0)
+             or progress_timeout_seconds <= 0
+-            or termination_grace_seconds > 2.0):
++            or termination_grace_seconds > 2.0
++            or type(cooperative_stop) is not bool):
+         raise BoundedRunError(RunErrorCode.INVALID_ARGUMENT)
+     empty = hashlib.sha256().hexdigest()
+     if cancel_event.is_set():
+@@ -1258,8 +1262,11 @@
+         # a fixed-size owner and independent EOF facts to retain.
+         selector = selectors.DefaultSelector()
+         pipes = _StreamingPipes(selector, dispatch, cancel_event, clock, start)
++        if cooperative_stop:
++            environment["UPS_MONITOR_STOP_PIPE"] = "1"
+         try:
+-            process = subprocess.Popen(normalized, executable=executable, stdin=subprocess.DEVNULL,
++            process = subprocess.Popen(normalized, executable=executable,
++                                       stdin=subprocess.PIPE if cooperative_stop else subprocess.DEVNULL,
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=False,
+                                        close_fds=True, env=environment, start_new_session=True)
+         except (OSError, ValueError):
+@@ -1312,7 +1319,11 @@
+                             selector.register(pipe, selectors.EVENT_READ, name)
+                 if abnormal is not None:
+                     pipes.abort(trigger)
+-                _streaming_cleanup(process, pgid, pipes, termination_grace_seconds)
++                if cooperative_stop and trigger == "cancelled":
++                    _streaming_cleanup(process, pgid, pipes, termination_grace_seconds,
++                                       stop_pipe=process.stdin)
++                else:
++                    _streaming_cleanup(process, pgid, pipes, termination_grace_seconds)
+             except BaseException:
+                 # Cleanup exceptions must never skip escalation or retention.
+                 if not pipes.kill_sent:
+@@ -1328,6 +1339,9 @@
+                 dispatch.request_stop()
+                 if trigger == "cancelled":
+                     trigger = "cleanup_error"
++            finally:
++                if cooperative_stop:
++                    _close_pipes(None, process.stdin)
+             if pipes.failure is not None and trigger in ("cancelled", "child_exited"):
+                 trigger = pipes.failure
+         snapshot = None
+@@ -1614,7 +1628,8 @@
+         _streaming_admission.release()
+ 
+ 
+-def _streaming_cleanup(process, pgid: int, pipes: _StreamingPipes, grace: float) -> None:
++def _streaming_cleanup(process, pgid: int, pipes: _StreamingPipes, grace: float,
++                       *, stop_pipe=None) -> None:
+     """Shared signal/PGID policy; streaming-specific drain preserves EOF."""
+     def resolved_process() -> bool:
+         return _poll_child(process) is not None and _process_group_absent(pgid)
+@@ -1635,8 +1650,11 @@
+         return True
+ 
+     if not resolved_process():
+-        pipes.term_sent = True
+-        _signal_child(process, signal.SIGTERM, pgid)
++        if stop_pipe is not None:
++            stop_pipe.close()
++        else:
++            pipes.term_sent = True
++            _signal_child(process, signal.SIGTERM, pgid)
+         if not wait_phase(grace):
+             pipes.kill_sent = True
+             pipes.kill_deadline = time.perf_counter() + _KILL_REAP_SECONDS

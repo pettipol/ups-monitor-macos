@@ -1,5 +1,37 @@
 # Distribution readiness
 
+## Open-source distribution of the continuous monitor
+
+The source preview is available on GitHub. For a downloadable Mac application,
+publish the app and its matching source materials as assets of the same release.
+Keep each original copyright, license and attribution. The following division
+also applies when all assets are offered free of charge.
+
+| Shipped component | Terms and recipient materials |
+|---|---|
+| Original Swift app, widget and original Python modules | Retain the [MIT license](../LICENSE). Supply the exact frontend source, external helper modules and the configuration that generated the compiled runtime manifest pin. |
+| Modified NUT MicroLink reader | Keep GPL-2.0-or-later for the modified reader. Deliver the complete preferred form for modification, including the pinned upstream source, project changes, interface definitions and scripts used for compilation and installation. Preserve upstream notices and identify the modified files and dates. An automatically generated GitHub project-source archive alone omits the upstream NUT tree. [Driver terms](https://github.com/networkupstools/nut/blob/73c4502191d025e35122463986a80c676e734b04/drivers/apcmicrolink.c) · [GPLv2 §§2–3](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html) |
+| HIDAPI inside the reader | Use the BSD-style alternative already selected for the pinned HIDAPI version. Ship its copyright, conditions and disclaimer alongside the reader, and the exact Darwin sources in the source companion. [HIDAPI license selection](https://github.com/libusb/hidapi/blob/750c87abb03282a237297052b84522e6bb3c0616/LICENSE.txt) |
+| Frozen Python helper | Retain the packaged CPython and bundled-library notices, the runtime change summary, and the PyInstaller texts covering its bootloader and runtime hook. PyInstaller's bootloader exception applies to its combination with the application. Each dependency keeps its own terms. Map the exact helper, library and archive members of the candidate to the [payload inventory](FROZEN_PAYLOAD_COMPONENTS.md), [runtime change summary](CPYTHON_RUNTIME_CHANGES.md) and [source and notice checks](RUNTIME_SOURCE_NOTICE_CHECKS.md). [Python licensing](https://docs.python.org/3/license.html) · [PyInstaller exception](https://pyinstaller.org/en/stable/license.html) |
+
+For the combined download, describe the component licenses and make the
+complete app, helper and reader sources available together. Include the
+packaging instructions and the checksums of the actual shipped assets. Keep
+signing credentials and local hardware evidence on the build host. Give
+recipients the build setting names and a way to generate their own manifest pin.
+
+For direct distribution outside the Mac App Store, sign the nested code before
+generating the runtime inventory and compiled pin. Then build the app and
+widget, assemble the sealed runtime, sign the outer app, verify the signatures,
+submit to Apple's notary service, staple the ticket, and package the stapled
+app for download. Record the final archive digest. On another compatible Mac,
+open the downloaded app through Finder with the normal Gatekeeper settings,
+check Start, Stop and the widget, and record the result for that digest.
+Changing a helper or reader signature after pin generation requires a new pin
+and a new outer build. The current reader build targets Apple silicon and
+macOS 27. [Apple Developer ID](https://developer.apple.com/developer-id/) ·
+[Apple notarization guide](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
+
 The [E122 recipient addendum](source-delivery/e122-first-io-2026-11-21/START_HERE.md)
 pairs the current public build sources with the corrected first-IO source
 companion and the private package's recorded identities. It includes the

@@ -39,6 +39,23 @@ final class UPSWidgetViewTests: XCTestCase {
         XCTAssertEqual(UPSWidgetPresentation.stateLabel(payload: active, date: date.addingTimeInterval(45)), "Stale capture")
     }
 
+    @MainActor
+    func testEnergySummaryShowsCoverageAndMarksStaleEstimate() throws {
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        let snapshot = makeSnapshot(at: date, includePower: true)
+        let fresh = WidgetSnapshot(publishedAt: date, acquisition: .active, maximumAge: 30,
+                                   snapshot: snapshot, estimatedEnergyWh: 12.5,
+                                   energyCoverageSeconds: 3_600)
+        let freshSummary = try XCTUnwrap(UPSWidgetPresentation.energySummary(payload: fresh, date: date))
+        XCTAssertTrue(freshSummary.contains("12"))
+        XCTAssertTrue(freshSummary.contains("Wh · 1 hr covered"))
+        let staleSummary = try XCTUnwrap(UPSWidgetPresentation.energySummary(
+            payload: fresh, date: date.addingTimeInterval(31)))
+        XCTAssertTrue(staleSummary.contains("Wh · 1 hr covered · stale"))
+        XCTAssertNil(UPSWidgetPresentation.energySummary(payload: nil, date: date))
+        _ = UPSWidgetView(payload: fresh, date: date, isMedium: true)
+    }
+
     func testMediumPowerPreservesUnitsAndProvenance() {
         let date = Date(timeIntervalSinceReferenceDate: 800_000_000)
         let snapshot = makeSnapshot(at: date, charge: 74, includePower: true)
