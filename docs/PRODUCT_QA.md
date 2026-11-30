@@ -166,3 +166,76 @@ Use the exact intended signed candidate and a synthetic feed to verify:
 
 No product changes or redundant tests were added for interaction behavior that
 requires the installed WidgetKit/app lifecycle to establish an honest result.
+
+## Next GUI revision: independent native navigation check
+
+This separate check covers a subsequently rebuilt synthetic application, not
+the previously signed preview.4 candidate. The revised app uses one details
+`Window`, an application-specific URL scheme, and an identified native window
+for activation. The widget attaches the corresponding details URL.
+
+The fixture's mode was explicitly `YES` and each cold launch received
+`--synthetic-preview`. Its tested executable SHA-256 was
+`f700ea6faf22289c9397fd8c6aabc3c9c2254d36423826f1baaca662e471d9f8`.
+The test targeted its exact bundle ID and application path. AX queries/actions
+were limited to that application; the frontmost check recorded only whether
+the fixture was frontmost. No real monitor application was closed or changed.
+
+| Native scenario | Observed result |
+| --- | --- |
+| URL opens details | One details window |
+| Repeat URL with details open | One window; no duplicate |
+| Close details through its AX close button | Zero AX windows; after 0.6 seconds zero on-screen application windows |
+| URL while process remains open with zero windows | One details window reopened |
+| Normal fixture quit, verify process absent, cold URL launch | A new process with one details window |
+| Existing visible fixture is in background | Same process and window ID became active/frontmost after URL |
+
+The URL was delivered through Launch Services to the exact fixture application.
+This exercises the actual native app/window lifecycle but does not constitute
+clicking an installed WidgetKit desktop tile. That final integration remains
+open. The test did not force foreground activation itself.
+
+The application acquired focus after each tested URL. Repeated observations
+over two seconds also showed subsequent loss of foreground status in some
+runs; the cause was not established. Therefore the evidence supports focus
+acquisition, not uninterrupted focus retention. An early test incorrectly
+treated disappearance of AX windows as proof of process exit; it was corrected
+to wait for absence from `NSRunningApplication` before cold-launch checks.
+
+The new **App monitoring status** accessibility label was present. Its full
+value was not exposed through the three standard AX attributes inspected in
+this run, so spoken/value accessibility is not claimed. A source-review concern
+was also sent to the author: synthetic preview uses a synthetic NUT snapshot
+while its model backend remains Apple, so an unconditional Apple status row
+would misdescribe that preview. Later author edits require a fresh receipt.
+
+### Final status-row correction and smoke check
+
+The author corrected both findings: the row now uses the synthetic mode title
+in previews and exposes the complete source/state/session message as one
+accessibility label. A fresh synthetic launch of the subsequent executable
+with SHA-256
+`0e1f911fb07ff1174dd1de268229834374ed0e4c145200525882e6d518771d8c`
+exposed this exact native AX label:
+
+> App status: Synthetic preview · Current · Managed session inactive
+
+A screenshot restricted to that fixture's window was captured and visually
+checked. The status row is visible, complete and consistent with the preview
+banner. This final smoke therefore closes the two status-row findings. It does
+not establish VoiceOver pronunciation, normal Apple hardware acquisition, or
+the installed desktop widget click path. The fixture was terminated normally
+after the check.
+
+The Apple-basic widget patch was reviewed independently: its visible-field
+filter preserves zero, invalid and degraded readings, omits only unavailable
+Apple fields, leaves NUT's metric set intact, and phrases line state as a
+captured observation. Its author owns the focused presentation tests and
+rendering receipts; those later runs are not included in the earlier full-suite
+counts above.
+
+## Installed preview.5
+
+The local Apple Development build 4 passed signature and runtime inventory checks after installation. The app opened in Apple mode. The production widget extension running from that installation rendered the new basic-data explanation on the desktop. The app reported a current Apple reading and an inactive Managed session. Opening the widget's URL in the installed app brought its existing details window to the foreground with the same PID. Acquisition stayed in Apple mode.
+
+The pointer trial did not prove the normal click end to end. Another window covered the widget at the test point. Accessibility exposed window raise and context menu actions only. The installed widget rendering and the URL routing are two observed results. Reproducing the uncovered desktop click remains a separate check.

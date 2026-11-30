@@ -45,6 +45,12 @@ public struct UPSWidgetView: View {
             chargeRow(snapshot, prominent: true)
             chargeProgress(snapshot)
             stateLine()
+            if UPSWidgetPresentation.isAppleBasic(snapshot) {
+                Text("Apple basic · Open app for more")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
@@ -85,10 +91,30 @@ public struct UPSWidgetView: View {
 
             stateLine()
 
-            LazyVGrid(columns: UPSWidgetPresentation.mediumGridColumns, alignment: .leading,
-                      spacing: 2) {
-                ForEach(UPSWidgetPresentation.mediumMetricIDs, id: \.self) { id in
-                    metricCell(UPSWidgetPresentation.mediumMetricTitle(id), id: id, snapshot: snapshot)
+            if UPSWidgetPresentation.isAppleBasic(snapshot) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Apple basic readings")
+                        .font(.caption.weight(.semibold))
+                    Text("For advanced readings, open app:\nManaged → Start")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+            } else {
+                LazyVGrid(columns: UPSWidgetPresentation.mediumGridColumns, alignment: .leading,
+                          spacing: 2) {
+                    ForEach(UPSWidgetPresentation.visibleMediumMetricIDs(snapshot), id: \.self) { id in
+                        metricCell(UPSWidgetPresentation.mediumMetricTitle(id), id: id, snapshot: snapshot)
+                    }
+                }
+                if snapshot.source.provider == .apple,
+                   (1...3).contains(UPSWidgetPresentation.visibleMediumMetricIDs(snapshot).count) {
+                    Text("Other advanced fields not reported by Apple")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
             }
             if let energy = UPSWidgetPresentation.energySummary(payload: payload, date: date) {
@@ -229,6 +255,42 @@ enum UPSWidgetPresentation {
     ]
     static let mediumGridColumns = Array(repeating: GridItem(.flexible(minimum: 0), alignment: .leading), count: 3)
 
+    // Omit only genuinely absent Apple fields. Invalid/calculating readings are
+    // evidence of a degraded reading and must remain visible, including all six.
+    static func visibleMediumMetricIDs(_ snapshot: MonitorSnapshot) -> [MonitorMetricID] {
+        guard snapshot.source.provider == .apple else { return mediumMetricIDs }
+        return mediumMetricIDs.filter { id in
+            snapshot.metrics.contains { $0.id == id && $0.quality != .unavailable }
+        }
+    }
+
+    static func isAppleBasic(_ snapshot: MonitorSnapshot) -> Bool {
+        snapshot.source.provider == .apple && visibleMediumMetricIDs(snapshot).isEmpty
+    }
+
+    // Acquisition describes the last publication, not the current app process.
+    // Even a fresh payload is a captured observation, never a liveness assertion.
+    static func statusLine(payload: WidgetSnapshot?, date: Date) -> String {
+        guard let payload, let snapshot = snapshot(payload) else {
+            return stateLabel(payload: payload, date: date)
+        }
+        let reading: String
+        switch payload.acquisition {
+        case .active: reading = isStale(payload: payload, date: date) ? "Last read stale" : "Last read"
+        case .readFailed: reading = "Read failed · stale"
+        case .stopped: reading = "Stopped · stale"
+        case .noSources: return "No UPS detected"
+        }
+        let line: String
+        switch snapshot.status.quality {
+        case .available: line = "\(capturedLineState(snapshot)) at capture"
+        case .unavailable: line = "Line not reported"
+        case .invalid: line = "Invalid line state"
+        case .unqualified: line = "Unqualified line state"
+        }
+        return "\(reading) · \(line)"
+    }
+
     static func mediumMetricTitle(_ id: MonitorMetricID) -> String {
         switch id {
         case .upsLoad: "Load"
@@ -291,20 +353,6 @@ enum UPSWidgetPresentation {
     private static func capturedLineState(_ snapshot: MonitorSnapshot?) -> String {
         guard let snapshot else { return "Widget data unavailable" }
         return UPSMonitorFormatters.lineStateLabel(snapshot.status.lineState)
-    }
-
-    static func statusLine(payload: WidgetSnapshot?, date: Date) -> String {
-        guard let payload, let snapshot = snapshot(payload) else {
-            return stateLabel(payload: payload, date: date)
-        }
-        let prefix: String
-        switch payload.acquisition {
-        case .active: prefix = isStale(payload: payload, date: date) ? "Stale capture" : "Last capture"
-        case .noSources: return "No UPS detected"
-        case .readFailed: prefix = "Read failed · stale"
-        case .stopped: prefix = "Stopped · stale"
-        }
-        return "\(prefix) · \(capturedLineState(snapshot))"
     }
 
     static func energySummary(payload: WidgetSnapshot?, date: Date) -> String? {

@@ -72,5 +72,20 @@ private struct WidgetEntryView: View {
                       unavailableReason: entry.unavailableReason,
                       isSyntheticFixture: WidgetGroupConfiguration.isSyntheticFixture())
             .containerBackground(for: .widget) { Color.primary.opacity(0.035) }
+            .widgetURL(WidgetAppLink.detailsURL)
+    }
+}
+
+private enum WidgetAppLink {
+    static var detailsURL: URL? {
+        guard let widgetBundleID = Bundle.main.bundleIdentifier,
+              widgetBundleID.hasSuffix(".widget") else { return nil }
+        let appBundleID = String(widgetBundleID.dropLast(".widget".count))
+        guard !appBundleID.isEmpty else { return nil }
+        var components = URLComponents()
+        components.scheme = appBundleID
+        components.host = "widget"
+        components.path = "/details"
+        return components.url
     }
 }

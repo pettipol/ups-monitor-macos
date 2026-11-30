@@ -123,3 +123,10 @@ For safety, v1 is read-only: it has no shutdown, self-test, calibration,
 buzzer, or UPS configuration command. Do not install or activate a daemon or
 driver as a troubleshooting shortcut. Consult [project scope](../README.md) and
 [release checks](RELEASE_CHECKLIST.md).
+## Widget changes in the preview.5 source
+
+Click anywhere on the small or medium widget to open the app’s details. Clicking again reuses the same window. In the app, **App status** shows the current reader and read state. A Managed session keeps its own Start, Stop and session status controls.
+
+When Apple supplies only basic data, the widget shows charge, the state at capture and where to start advanced reading. If Apple supplies some advanced measurements, the medium widget shows those values. An explicit error or a reported zero remains visible. The widget shows the time of its latest observation. Opening details leaves acquisition unchanged.
+
+![Medium widget with a synthetic Apple sample and instructions for advanced readings](images/widget-apple-basic-preview5-synthetic.png)

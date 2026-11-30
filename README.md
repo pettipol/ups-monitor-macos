@@ -13,7 +13,7 @@
 
 **A local-first, read-only UPS monitor for macOS.** It combines Apple power-source observations with an optional user-configured Network UPS Tools (NUT) client path, and presents available readings in a menu-bar app, details window, local history, and a WidgetKit extension.
 
-> **Source preview · `0.1.0-preview.4`**
+> **Latest tagged release · `0.1.0-preview.4`**
 >
 > On one APC Smart-UPS C 1500, the advanced app and its medium desktop widget
 > displayed readings from a real USB session. The app polls about every five
@@ -28,6 +28,9 @@
 The current candidate adds a managed-reader choice to the regular app and
 shows estimated energy in Wh with its measurement coverage. The included
 reader must match the app's compiled manifest pin for Start to be available.
+In the preview.5 source, clicking either widget size opens the details
+window. The Apple view explains how to start advanced reading when macOS
+reports only basic values. The details window shows the current reader state.
 The [cooperative Stop profile](backend/nut/native-build/cooperative-stop-v1/README.md)
 preserves USB errors and includes a synthetic replay for interrupted reads.
 
