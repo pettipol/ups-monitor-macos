@@ -1,0 +1,11 @@
+{
+  "tag_name": "v0.1.0-preview.4",
+  "draft": false,
+  "assets": [
+    {"name": "ups-monitor-macos-0.1.0-preview.4-source.tar.gz", "state": "uploaded", "id": 40, "size": 1000000},
+    {"name": "ups-monitor-macos-0.1.0-preview.4-source.tar.gz.sha256", "state": "uploaded", "id": 41, "size": 120},
+    {"name": "UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg", "state": "uploaded", "id": 42, "size": 12345678},
+    {"name": "ups-monitor-macos-preview4-complete-source.tar.gz", "state": "uploaded", "id": 43, "size": 2000000},
+    {"name": "ups-monitor-macos-preview4-complete-source.tar.gz.sha256", "state": "uploaded", "id": 44, "size": 120}
+  ]
+}
