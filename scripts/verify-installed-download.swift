@@ -10,6 +10,36 @@ import WidgetKit
 enum FirstOpenDecision: String {
     case eligible, incompleteTree, unexpectedMessage, unexpectedButtons
 }
+func canonicalAppleIdentifier(_ value: String) -> String { value.lowercased() }
+func safeWindowClassification(labels: [String], buttons: [String]) -> String {
+    let text = (labels + buttons).joined(separator: " ").lowercased()
+    if ["app group", "application group", "access data from other apps"].contains(where: text.contains) { return "app-group-access" }
+    if ["privacy", "permission", "allow", "don't allow", "deny", "access files", "app management"].contains(where: text.contains) { return "permission-or-privacy" }
+    if ["malware", "will harm", "damaged", "cannot be opened"].contains(where: text.contains) { return "security-rejection" }
+    if text.contains("downloaded from the internet"), buttons.contains("Open") { return "internet-open-question" }
+    return "unclassified"
+}
+func sampleCategories(_ text: String) -> [String] {
+    // Whitelist only fixed symbols/categories. Never emit a frame, path or sample header.
+    // Merely loading a library is not evidence that a thread called it.
+    guard let graphStart = text.range(of: "Call graph:\n") else { return [] }
+    let graph = text[graphStart.upperBound...].components(separatedBy: "\nBinary Images:").first ?? ""
+    let categories = [
+        ("appkit-event-loop", ["-[NSApplication run]", "_DPSNextEvent"]),
+        ("application-launch", ["finishLaunching", "_finishLaunching", "applicationDidFinishLaunching"]),
+        ("app-group-container", ["containerURLForSecurityApplicationGroupIdentifier", "container_create_or_lookup", "libsystem_containermanager"]),
+        ("security-or-permission", ["TCCAccess", "SecCodeCheckValidity", "SecTrustEvaluate"]),
+        ("synchronous-ipc", ["xpc_connection_send_message_with_reply_sync", "__NSXPCCONNECTION_IS_WAITING_FOR_A_SYNCHRONOUS_REPLY__"]),
+        ("modal-ui", ["runModalForWindow", "CFUserNotificationReceiveResponse"])
+    ]
+    return categories.compactMap { name, symbols in symbols.contains(where: graph.contains) ? name : nil }
+}
+func readOnlyControlCategories(_ labels: [String]) -> [String] {
+    let text = Set(labels.map { canonicalText($0).lowercased() })
+    let controls = [("backend", ["backend", "backend:"]), ("refresh", ["refresh"]),
+                    ("apple", ["apple", "apple power sources"]), ("managed", ["managed", "managed reader"])]
+    return controls.compactMap { name, expected in expected.contains(where: text.contains) ? name : nil }
+}
 func canonicalText(_ text: String) -> String {
     text.replacingOccurrences(of: "“", with: "\"")
         .replacingOccurrences(of: "”", with: "\"")
@@ -150,6 +180,16 @@ func runPolicyTests() {
     print("PASS: 15 synthetic first-open policy checks; no UI or app launch performed.")
 }
 if CommandLine.arguments == [CommandLine.arguments[0], "--self-test"] {
+    precondition(canonicalAppleIdentifier("com.apple.CoreServices.UIAgent") == "com.apple.coreservices.uiagent")
+    precondition(safeWindowClassification(labels: ["Synthetic app group access"], buttons: []) == "app-group-access")
+    precondition(safeWindowClassification(labels: ["Privacy permission"], buttons: ["Don't Allow"]) == "permission-or-privacy")
+    precondition(safeWindowClassification(labels: ["Synthetic downloaded from the Internet"], buttons: ["Cancel", "Open"]) == "internet-open-question")
+    precondition(safeWindowClassification(labels: ["private arbitrary text"], buttons: []) == "unclassified")
+    precondition(sampleCategories("Call graph:\n containerURLForSecurityApplicationGroupIdentifier xpc_connection_send_message_with_reply_sync\nBinary Images:\n TCCAccess") == ["app-group-container", "synchronous-ipc"])
+    precondition(sampleCategories("private arbitrary detail").isEmpty)
+    precondition(readOnlyControlCategories(["Backend", "Refresh", "private-path"]) == ["backend", "refresh"])
+    precondition(readOnlyControlCategories(["Refresh secret unrelated sentence"]).isEmpty)
+    print("PASS: 9 synthetic diagnostic redaction/classification checks; no UI or process inspection.")
     runPolicyTests()
     runLaunchReceiptTests()
     do { try runResourceTests() }
@@ -313,7 +353,7 @@ func attribute(_ element: AXUIElement, _ key: CFString) -> CFTypeRef? {
 let clock = ContinuousClock()
 // Only these Apple UI services are eligible to host the confirmation.
 // Bundle identifiers alone are insufficient: require an Apple-signed sender too.
-let promptOwners = ["com.apple.CoreServicesUIAgent", "com.apple.UserNotificationCenter", "com.apple.SecurityAgent"]
+let promptOwners = ["com.apple.coreservices.uiagent", "com.apple.usernotificationcenter", "com.apple.securityagent"]
 func isAppleSigned(_ service: NSRunningApplication) -> Bool {
     var code: SecCode?
     var requirement: SecRequirement?
@@ -325,28 +365,46 @@ func isAppleSigned(_ service: NSRunningApplication) -> Bool {
     return SecCodeCheckValidity(code, [], requirement) == errSecSuccess
 }
 func trustedPromptOwner(_ service: NSRunningApplication) -> Bool {
-    guard let identifier = service.bundleIdentifier, promptOwners.contains(identifier) else { return false }
+    guard let identifier = service.bundleIdentifier, promptOwners.contains(canonicalAppleIdentifier(identifier)) else { return false }
     return isAppleSigned(service)
 }
 func visibleWindowDiagnostic() -> String {
-    let knownOwners = ["com.apple.finder", "com.apple.CoreServicesUIAgent", "com.apple.UserNotificationCenter", "com.apple.SecurityAgent"]
+    let knownOwners = ["com.apple.finder"] + promptOwners
     let frontmost = NSWorkspace.shared.frontmostApplication
     let category: String
-    if let frontmost, let id = frontmost.bundleIdentifier, knownOwners.contains(id), isAppleSigned(frontmost) {
-        category = id
+    if let frontmost, let id = frontmost.bundleIdentifier, id.lowercased().hasPrefix("com.apple."), isAppleSigned(frontmost) {
+        category = canonicalAppleIdentifier(id)
     } else { category = frontmost == nil ? "none" : "other" }
     guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
         return "frontmost=\(category), visible-window-count=unknown"
     }
     var counts = Dictionary(uniqueKeysWithValues: knownOwners.map { ($0, 0) })
     var other = 0
+    var owners = [String: Int]()
     for window in windows {
+        if let pid = window[kCGWindowOwnerPID as String] as? pid_t {
+            let app = NSRunningApplication(processIdentifier: pid)
+            let identifier = app?.bundleIdentifier.map(canonicalAppleIdentifier)
+            let label: String
+            if let app, let identifier, identifier.hasPrefix("com.apple."), isAppleSigned(app) { label = identifier }
+            else if let app, isExactInstalledApp(app) { label = "exact-target" }
+            else { label = "other" }
+            owners["pid=\(pid):\(label)", default: 0] += 1
+        }
         guard let pid = window[kCGWindowOwnerPID as String] as? pid_t,
               let owner = NSRunningApplication(processIdentifier: pid), let id = owner.bundleIdentifier,
-              knownOwners.contains(id), isAppleSigned(owner) else { other += 1; continue }
-        counts[id, default: 0] += 1
+              knownOwners.contains(canonicalAppleIdentifier(id)), isAppleSigned(owner) else { other += 1; continue }
+        counts[canonicalAppleIdentifier(id), default: 0] += 1
     }
-    return "frontmost=\(category), visible-window-count=\(windows.count), known-owner-counts=\(knownOwners.map { "\($0):\(counts[$0, default: 0])" }.joined(separator: ",")), other-owner-count=\(other)"
+    return "frontmost=\(category), visible-window-count=\(windows.count), known-owner-counts=\(knownOwners.map { "\($0):\(counts[$0, default: 0])" }.joined(separator: ",")), other-owner-count=\(other), owners=\(owners.keys.sorted().map { "\($0):\(owners[$0]!)" }.joined(separator: ";"))"
+}
+func discoveredApplications() -> [NSRunningApplication] {
+    var apps = Dictionary(NSWorkspace.shared.runningApplications.map { ($0.processIdentifier, $0) }, uniquingKeysWith: { first, _ in first })
+    let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+    for window in windows {
+        if let pid = window[kCGWindowOwnerPID as String] as? pid_t, let app = NSRunningApplication(processIdentifier: pid) { apps[pid] = app }
+    }
+    return apps.values.sorted { $0.processIdentifier < $1.processIdentifier }
 }
 struct PromptWindow {
     let pid: pid_t
@@ -368,13 +426,21 @@ func childElements(_ element: AXUIElement, _ key: CFString) -> (elements: [AXUIE
     guard status == .success, let elements = value as? [AXUIElement] else { return ([], false) }
     return (elements, true)
 }
-func scanPromptWindows(until deadline: ContinuousClock.Instant) -> PromptScan {
+func scanPromptWindows(until deadline: ContinuousClock.Instant, diagnosticOnly: Bool = false) -> PromptScan {
     var result = PromptScan()
     guard AXIsProcessTrusted() else { result.complete = false; return result }
-    for service in NSWorkspace.shared.runningApplications where promptOwners.contains(service.bundleIdentifier ?? "") {
+    let services = discoveredApplications().sorted {
+        if diagnosticOnly && isExactInstalledApp($0) != isExactInstalledApp($1) { return isExactInstalledApp($0) }
+        return $0.processIdentifier < $1.processIdentifier
+    }
+    for service in services {
+        let isPromptOwner = promptOwners.contains(canonicalAppleIdentifier(service.bundleIdentifier ?? ""))
+        let isDiagnosticOwner = diagnosticOnly && (isExactInstalledApp(service) ||
+            (service.bundleIdentifier?.lowercased().hasPrefix("com.apple.") == true && isAppleSigned(service)))
+        guard isPromptOwner || isDiagnosticOwner else { continue }
         guard clock.now < deadline else { result.complete = false; break }
-        guard trustedPromptOwner(service) else { result.complete = false; continue }
-        result.owners.append(service.bundleIdentifier!)
+        guard isDiagnosticOwner || trustedPromptOwner(service) else { result.complete = false; continue }
+        result.owners.append(isExactInstalledApp(service) ? "exact-target" : canonicalAppleIdentifier(service.bundleIdentifier ?? "unknown"))
         let ax = AXUIElementCreateApplication(service.processIdentifier)
         AXUIElementSetMessagingTimeout(ax, 0.1)
         let windows = childElements(ax, kAXWindowsAttribute as CFString)
@@ -506,6 +572,40 @@ let exactMatches = runningMatches.filter { isExactInstalledApp($0) }
 let receipt = launchResult.snapshot()
 if let receipt, !observedCallback { print("LaunchServices callback: " + callbackDiagnostic(receipt)) }
 print("Visible GUI final: " + visibleWindowDiagnostic())
+if receipt == nil || exactMatches.contains(where: { !$0.isFinishedLaunching }) {
+    // Read-only, bounded diagnosis. These windows are never fed to the press policy.
+    let diagnostic = scanPromptWindows(until: clock.now.advanced(by: .seconds(5)), diagnosticOnly: true)
+    let windowClasses = diagnostic.windows.map { window in
+        "pid=\(window.pid):\(safeWindowClassification(labels: window.labels, buttons: window.buttons.map { $0.0 })):complete=\(window.complete)"
+    }
+    let targetPIDs = Set(exactMatches.map { $0.processIdentifier })
+    print("Stalled launch AX: complete=\(diagnostic.complete), target-window-count=\(diagnostic.windows.filter { targetPIDs.contains($0.pid) }.count), owners=\(diagnostic.owners.joined(separator: ",")), windows=\(windowClasses.joined(separator: ";"))")
+    if ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted",
+       ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true",
+       exactMatches.count == 1, let target = exactMatches.first, isExactInstalledApp(target), !target.isTerminated {
+        // The raw sample stays in a private disposable directory, never in CI artifacts/logs.
+        let directory = manager.temporaryDirectory.appendingPathComponent("ups-launch-sample-" + UUID().uuidString)
+        do {
+            try manager.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+            defer { try? manager.removeItem(at: directory) }
+            let output = directory.appendingPathComponent("sample.txt")
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/sample")
+            process.arguments = [String(target.processIdentifier), "1", "10", "-file", output.path]
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            // Revalidate the exact verified process immediately before sampling it.
+            guard isExactInstalledApp(target), !target.isTerminated else { throw CocoaError(.fileReadNoSuchFile) }
+            try process.run()
+            let completed = finishTool(process, by: Date().addingTimeInterval(5))
+            if completed, process.terminationStatus == 0,
+               let size = (try? manager.attributesOfItem(atPath: output.path)[.size]) as? NSNumber,
+               size.intValue <= 2_000_000, let text = try? String(contentsOf: output, encoding: .utf8) {
+                print("Stalled exact-target sample: categories=\(sampleCategories(text).joined(separator: ",")); categories are observations, not a causal diagnosis.")
+            } else { print("Stalled exact-target sample: unavailable-or-bounded-out.") }
+        } catch { print("Stalled exact-target sample: unavailable.") }
+    }
+}
 print("Launch observation: normal first-open dialog confirmed=\(confirmed), confirmation-attempted=\(confirmationAttempted), Accessibility available=\(AXIsProcessTrusted()), LaunchServices completion=\(receipt != nil), error=\(receipt?.error ?? "none"), matching-bundle-processes=\(runningMatches.count), exact-resource-processes=\(exactMatches.count), exact-resource-finished=\(exactMatches.filter { $0.isFinishedLaunching }.count).")
 guard let receipt, !receipt.failed, let completionApp = receipt.app,
       isExactInstalledApp(completionApp), completionApp.processIdentifier == launched?.processIdentifier else {
@@ -517,6 +617,23 @@ guard let app = launched, app.bundleIdentifier == appID,
     failInstalled("normal launch did not yield the exact installed app PID")
 }
 print("PASS: normal launch observed for exact installed bundle; PID \(app.processIdentifier).")
+// Additional observation, not an acceptance gate: no control is clicked.
+let windowObservationDeadline = clock.now.advanced(by: .seconds(5))
+var targetWindows = [PromptWindow]()
+var targetScanComplete = false
+repeat {
+    let scan = scanPromptWindows(until: min(windowObservationDeadline, clock.now.advanced(by: .seconds(2))), diagnosticOnly: true)
+    targetWindows = scan.windows.filter { $0.pid == app.processIdentifier }
+    targetScanComplete = scan.complete
+    if !targetWindows.isEmpty { break }
+    tick(0.2)
+} while clock.now < windowObservationDeadline
+let visibleTargetWindows = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []).filter {
+    ($0[kCGWindowOwnerPID as String] as? pid_t) == app.processIdentifier
+}.count
+let exposedControls = readOnlyControlCategories(targetWindows.flatMap { $0.labels + $0.buttons.map { $0.0 } })
+let unexposedControls = ["backend", "refresh", "apple", "managed"].filter { !exposedControls.contains($0) }
+print("Launched exact-target UI observation: visible-CG-window-count=\(visibleTargetWindows), AX-window-count=\(targetWindows.count), AX-scan-complete=\(targetScanComplete), exposed-read-only-control-categories=\(exposedControls.joined(separator: ",")), not-exposed-categories=\(unexposedControls.joined(separator: ",")); rendering/usability beyond these observations is not established.")
 func registeredWidget() -> Bool {
     let outputURL = manager.temporaryDirectory.appendingPathComponent("pluginkit-\(UUID().uuidString).txt")
     defer { try? manager.removeItem(at: outputURL) }
