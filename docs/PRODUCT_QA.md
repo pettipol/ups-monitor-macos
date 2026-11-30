@@ -243,3 +243,9 @@ The pointer trial did not prove the normal click end to end. Another window cove
 LaunchServices subsequently identified the installed build as the only handler for the widget's details URL. Opening that URL without specifying an application brought its existing details window to the front. The process, window count and inactive Managed session stayed the same. A separate hit test checked 25 interior points of the desktop widget. Other windows covered every point, so that check did not send a click.
 
 The [synthetic navigation check](../scripts/widget-navigation/README.md) exercises default URL routing in a disposable app with distinct app and extension identifiers. Native observations covered a cold launch, reuse of the same visible window, reopening after all windows closed and a normal Quit. The [verification record](../scripts/widget-navigation/VERIFICATION.md) describes the fixture and the behavior of invalid URLs.
+
+## Energy across a simulated night
+
+The [continuity test](../Tests/UPSAppHostTests/OvernightEnergyContinuityTests.swift) supplies 5,761 synthetic observations at five-second intervals from 22:00 to 06:00 UTC. Input and UPS power are available for two hours before midnight and four hours after 02:00. Both channels record one interruption and six hours of coverage. The expected totals are 10,000 Wh for input and 4,200 Wh for UPS power. The test reads the UPS total and covered time back from the widget snapshot store and checks that a new session starts with zero covered time and no energy estimate.
+
+Run `swift test --filter OvernightEnergyContinuityTests` to reproduce the accelerated calculation. Eight hours of physical acquisition, actual WidgetKit refresh timing and Mac sleep/wake behavior require separate observations.
