@@ -10,7 +10,39 @@ Their presence does not automatically clear any gate below.
 
 ## Foundation
 
+The [E89 local candidate check](LOCAL_VALIDATION_2026-11-19.md) verifies the
+updated HIDAPI 0.16 package and its source reconstruction. The later H15
+terminal trial on candidate E117 and an SMC1500I observed eight fresh samples
+over 35 seconds. After a Stop request while active, the reader exited with code
+0 and released its resources.
+
+H16 on 2026-11-30 verified an hour of acquisition and 722 consecutive samples
+on the SMC1500I. The installed medium widget showed successive real captures
+and the stopped/stale state. The reader released the USB connection at Stop,
+but returned code 1 with `guard_error`. The app reported the failure and quit.
+Clean Stop in the continuous build, qualification for daily use and independent
+installation of a distributable build remain open.
+[Full H16 result](COMPATIBILITY.md#smc1500i-continuous-app-and-widget).
+
+On 2026-11-28, a signed synthetic twin app run showed 21 fixture samples during
+100 seconds, a completed Stop and `stopped` shared state. A separate second
+startup quit normally during acquisition. The app window is synthetic evidence;
+the accompanying medium widget is an offscreen render from stopped shared data.
+The desktop extension was not identified during that synthetic run. See the [visual record](SCREENSHOTS.md)
+and [compatibility table](COMPATIBILITY.md).
+
+The local E74 package built and signed the app and widget using the native
+reader built in E73. Its archive and four component signatures were checked
+on the development Mac. H12 opened the separate E66 candidate and quit
+before acquisition started. The subsequent H13 terminal trial recorded eight
+fresh SMC1500I readings and a requested Stop. All owned processes closed, but
+the reader returned `guard_error`. H14 reproduced that outcome on E89. Desktop
+widget qualification requires observing the system-hosted widget during capture and after Stop.
+See [compatibility](COMPATIBILITY.md) and the [local build procedure](REAL_PREVIEW_PACKAGE.md).
+
 - [ ] Source-only clean checkout builds using the documented toolchain.
+- [ ] The selected revision passes hosted CI with the documented toolchain.
+- [ ] The full native reader can be rebuilt from the declared source inputs on an independent build host.
 - [ ] Exact dependency revisions, licenses and checksums are recorded.
 - [ ] CI actions are reviewed and pinned; outside pull requests receive no secrets.
 - [ ] Deployment target is supported by APIs and validated separately from SDK version.
@@ -55,6 +87,7 @@ Their presence does not automatically clear any gate below.
 - [ ] Compatibility table distinguishes tested, experimental, unsupported and unknown cases.
 - [ ] Public repository and release links exist and match tested revisions.
 - [ ] Downloaded release artifact matches the recorded checksum and launches as documented.
+- [ ] Verify the download checksum, then install and open the intended artifact on an independent compatible Mac.
 - [ ] Signature/notarization status is explicit; users are not told to disable Gatekeeper.
 
 A source preview can be useful before every gate passes, but it must not be

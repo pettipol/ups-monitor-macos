@@ -1,7 +1,7 @@
 # Versioning
 
 `VERSION` is the canonical SemVer identifier for the source tree. The current
-`0.1.0-preview.1` is explicitly a prerelease source preview, not an app release
+`0.1.0-preview.2` identifies a prerelease source preview, not an app release
 or a claim that hardware, interactive UI or widget installation is qualified.
 No Git tag or release is implied by this file. A source tag/release identifies
 source only; it does not imply a signed app, hardware qualification, or a

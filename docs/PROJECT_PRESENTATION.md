@@ -10,8 +10,9 @@ The project is presented as a local-first, read-only macOS UPS monitor. Its
 header badges link to the actual GitHub Actions workflow, the original-code MIT
 license, the package's declared macOS deployment target, and the source-preview
 status. The macOS badge explicitly says “target”: macOS 14 is a package setting,
-not runtime qualification. The source version `0.1.0-preview.1` follows the
-canonical version file and is not a release tag or downloadable app.
+not runtime qualification. The README takes its source version from
+[`VERSION`](../VERSION). The release page identifies the tags with a downloadable
+source archive.
 
 The README includes [`images/project-mark.svg`](images/project-mark.svg), an
 original MIT-licensed project identity mark, at 72 pixels. It is not the app

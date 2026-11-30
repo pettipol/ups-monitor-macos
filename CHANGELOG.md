@@ -1,6 +1,20 @@
 # Changelog
 
-## Unreleased
+## [0.1.0-preview.2] - Source preview
+
+- Added an opt-in continuous build profile alongside the 90-second diagnostic
+  first-IO runtime. A signed synthetic twin delivered 21 fixture samples in
+  100 seconds, stopped cleanly and published a stopped snapshot. A separate
+  run quit during acquisition. The medium-widget image was rendered offscreen.
+- H16 observed 722 consecutive APC SMC1500I samples over one hour and
+  successive captures in the installed medium desktop widget. After Stop,
+  the reader released USB and exited with `guard_error` (code 1). The app
+  showed **Read failed** and quit normally. The widget retained the last
+  readings as **Stopped · stale**. H15 previously observed a clean Stop in
+  a 35-second terminal session. [Hardware results](docs/COMPATIBILITY.md#smc1500i-continuous-app-and-widget).
+- This entry describes the source candidate. A public binary requires an
+  artifact-specific redistribution review, distribution signing, notarization
+  and a verified installation on an independent compatible Mac.
 
 - Added a sixth, offline NUT ownership-retention candidate with exact source
   hashes and an extract-only integration fixture. Pending transfers retain
