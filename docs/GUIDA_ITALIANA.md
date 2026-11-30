@@ -71,23 +71,15 @@ Scegli il percorso in base a ciò che vuoi osservare:
    `--synthetic-preview`. Questa modalità mostra fixture e non legge hardware.
    Per il widget simulato, scegli **UPS Monitor Synthetic Test**; il widget
    normale è **UPS Monitor**, nel formato medio.
-3. **Candidata di sviluppo continua.** Segui la [procedura locale di
-   compilazione](REAL_PREVIEW_PACKAGE.md) scegliendo il profilo
-   `first-io-v1` e `FIRST_IO_RUNTIME=continuous`, che seleziona il runtime
-   continuo senza il limite diagnostico di 90 secondi. Imposta `APP` sul percorso
-   del bundle risultante e apri la GUI in modalità gestita con il solo
-   argomento `--managed-frozen-operational-session`:
-
-   ```sh
-   open "$APP" --args --managed-frozen-operational-session
-   ```
-
-   La sessione non parte all'apertura: premi **Start operational session**.
-   **Stop session** chiede al lettore di chiudere la sessione e rilasciare la
-   connessione; **Quit UPS Monitor** chiude l'app. Ogni processo ammette una
-   sola sessione: per iniziarne un'altra, esci normalmente e riapri l'app in
-   una nuova istanza. Questa è una candidata locale di sviluppo, non un
-   servizio automatico né una release di distribuzione scaricabile.
+3. **Candidata di sviluppo continua.** Apri la preview.3 dal Finder, scegli
+   **Managed** nella finestra e premi **Start operational session**. Il lettore
+   USB deve essere incluso nella build. L’app mostra la potenza attiva e stima
+   l’energia in Wh indicando quanto tempo coprono i campioni. Il widget medio
+   espone la stima quando è disponibile. **Stop session** conserva il totale
+   della sessione. Dopo la conferma di chiusura puoi premere di nuovo Start
+   nella stessa finestra. Scegli **Apple** per tornare alle letture di macOS.
+   Per compilare questa versione usa la [ricetta del lettore](../backend/nut/native-build/cooperative-stop-v1/README.md)
+   e la [procedura per l’app](REAL_PREVIEW_PACKAGE.md).
 
 ## Anteprima locale
 

@@ -105,8 +105,8 @@ The hosted [CI run 44925373618](https://github.com/pettipol/ups-monitor-macos/ac
 
 Both hosted jobs also passed on 2026-11-22 for draft PR head
 `9ce532810751737d429bf5088c258903f9c2c44f`, with tested tree
-`297e66fdada7ad7c021284c7fdfc7902d8178c86`. Hosted CI for the
-`0.1.0-preview.2` candidate is pending. [CI run 44967531283](https://github.com/pettipol/ups-monitor-macos/actions/runs/44967531283)
+`297e66fdada7ad7c021284c7fdfc7902d8178c86`. Both jobs subsequently passed on
+main for the published `0.1.0-preview.2` source. [November 22 run](https://github.com/pettipol/ups-monitor-macos/actions/runs/44967531283) · [preview.2 main run](https://github.com/pettipol/ups-monitor-macos/actions/runs/46442004415)
 
 A separate complete synthetic package composition used a frozen 504-file source
 tree (5,787,739 bytes) and completed 25 bounded commands in 57.314 seconds.
