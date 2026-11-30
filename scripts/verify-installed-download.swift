@@ -2,9 +2,72 @@ import AppKit
 import ApplicationServices
 import CoreGraphics
 import Foundation
+import Security
 import WidgetKit
 
+// Pure policy is also exercised by --self-test, without inspecting or changing the UI.
+enum FirstOpenDecision: String {
+    case eligible, incompleteTree, unexpectedMessage, unexpectedButtons
+}
+func canonicalText(_ text: String) -> String {
+    text.replacingOccurrences(of: "“", with: "\"")
+        .replacingOccurrences(of: "”", with: "\"")
+        .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+}
+func firstOpenDecision(labels: [String], buttons: [String], complete: Bool,
+                       names: Set<String>) -> FirstOpenDecision {
+    guard complete else { return .incompleteTree }
+    guard buttons.count == 2, Set(buttons) == ["Cancel", "Open"] else { return .unexpectedButtons }
+    let message = canonicalText(labels.joined(separator: " "))
+    let lower = message.lowercased()
+    let forbidden = ["cannot", "can't", "malware", "damaged", "unidentified developer", "open anyway",
+                     "permission", "password", "privacy", "will harm"]
+    guard !forbidden.contains(where: { lower.contains($0) }), names.contains(where: { name in
+        ["an app", "an application"].contains(where: { kind in
+            message.range(of: "\"\(name)\" is \(kind) downloaded from the Internet. Are you sure you want to open it?",
+                          options: .caseInsensitive) != nil
+        })
+    }) else { return .unexpectedMessage }
+    return .eligible
+}
+func automaticConfirmationAllowed(environment: [String: String], runID: String,
+                                  baselineWindowCount: Int, candidates: Int) -> Bool {
+    environment["GITHUB_ACTIONS"] == "true" && environment["RUNNER_ENVIRONMENT"] == "github-hosted"
+        && environment["GITHUB_RUN_ID"] == runID && baselineWindowCount == 0 && candidates == 1
+}
+func runPolicyTests() {
+    let names: Set<String> = ["UPS Monitor", "UPS Monitor Verification-123"]
+    let ordinary = "“UPS Monitor” is an app downloaded from the Internet. Are you sure you want to open it?"
+    func decision(_ text: String, _ buttons: [String] = ["Cancel", "Open"], _ complete: Bool = true) -> FirstOpenDecision {
+        firstOpenDecision(labels: [text], buttons: buttons, complete: complete, names: names)
+    }
+    precondition(decision(ordinary) == .eligible, "bundle name must match despite renamed installation")
+    precondition(decision(ordinary.replacingOccurrences(of: "Internet", with: "internet")) == .eligible)
+    precondition(decision(ordinary.replacingOccurrences(of: "an app", with: "an application")) == .eligible)
+    precondition(decision(ordinary.replacingOccurrences(of: "UPS Monitor", with: "UPS Monitor Verification-123")) == .eligible)
+    precondition(decision(ordinary.replacingOccurrences(of: "UPS Monitor", with: "Other UPS Monitor")) == .unexpectedMessage)
+    precondition(decision(ordinary.replacingOccurrences(of: "UPS Monitor", with: "UPS Monitor Helper")) == .unexpectedMessage)
+    precondition(decision(ordinary, ["Cancel", "Open", "Open"]) == .unexpectedButtons)
+    precondition(decision(ordinary, ["Cancel", "Open Anyway"]) == .unexpectedButtons)
+    precondition(decision(ordinary + " Malware was detected.") == .unexpectedMessage)
+    precondition(decision(ordinary, ["Cancel", "Open"], false) == .incompleteTree)
+    let hosted = ["GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted", "GITHUB_RUN_ID": "123"]
+    precondition(automaticConfirmationAllowed(environment: hosted, runID: "123", baselineWindowCount: 0, candidates: 1))
+    precondition(!automaticConfirmationAllowed(environment: hosted, runID: "123", baselineWindowCount: 1, candidates: 1))
+    precondition(!automaticConfirmationAllowed(environment: hosted, runID: "123", baselineWindowCount: 0, candidates: 2))
+    precondition(!automaticConfirmationAllowed(environment: hosted, runID: "456", baselineWindowCount: 0, candidates: 1))
+    precondition(!automaticConfirmationAllowed(environment: [:], runID: "123", baselineWindowCount: 0, candidates: 1))
+    print("PASS: 15 synthetic first-open policy checks; no UI or app launch performed.")
+}
+if CommandLine.arguments == [CommandLine.arguments[0], "--self-test"] {
+    runPolicyTests()
+    exit(0)
+}
 let args = CommandLine.arguments
+guard args.count == 3, args[2].range(of: "^[0-9]+$", options: .regularExpression) != nil else {
+    fputs("Usage: verify-installed-download.swift APP NUMERIC_RUN_ID | --self-test\n", stderr)
+    exit(2)
+}
 let source = URL(fileURLWithPath: args[1]).standardizedFileURL
 let runID = args[2]
 setbuf(stdout, nil)
@@ -22,10 +85,15 @@ func finishTool(_ process: Process, by deadline: Date) -> Bool {
     while process.isRunning && Date() < end { tick() }
     return false
 }
-guard CGSessionCopyCurrentDictionary() != nil else {
+guard let gui = CGSessionCopyCurrentDictionary() as? [String: Any] else {
     fputs("GUI_SESSION_UNAVAILABLE: static mounted-app checks passed; install and launch were not verified.\n", stderr)
     exit(20)
 }
+func sessionFlag(_ key: String) -> String {
+    guard let flag = gui[key] as? Bool else { return "unknown" }
+    return String(flag)
+}
+print("GUI on console=\(sessionFlag("kCGSSessionOnConsoleKey")), login complete=\(sessionFlag("kCGSessionLoginDoneKey")), screen locked=\(sessionFlag("CGSSessionScreenIsLocked")).")
 guard let bundle = Bundle(url: source),
       let appID = bundle.bundleIdentifier,
       let widgetURL = bundle.builtInPlugInsURL?.appendingPathComponent("UPSMonitorWidget.appex"),
@@ -76,12 +144,6 @@ runTool(verifier, failure: "installed app signature, inventory or Gatekeeper ver
 guard NSRunningApplication.runningApplications(withBundleIdentifier: appID).isEmpty else {
     failInstalled("same bundle identifier was already running")
 }
-let opener = Process()
-opener.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-opener.arguments = [destination.path]
-print("Starting normal LaunchServices open on the quarantined, verified installation.")
-do { try opener.run() } catch { failInstalled("could not request normal launch") }
-
 // Only the ordinary first-open prompt for this assessed download is eligible.
 // Unknown app, malware, developer override and permission dialogs are left intact.
 func attribute(_ element: AXUIElement, _ key: CFString) -> CFTypeRef? {
@@ -90,53 +152,173 @@ func attribute(_ element: AXUIElement, _ key: CFString) -> CFTypeRef? {
     return value
 }
 let clock = ContinuousClock()
-func confirmStandardFirstOpen(until deadline: ContinuousClock.Instant) -> Bool {
-    guard AXIsProcessTrusted() else { return false }
-    for service in NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.CoreServicesUIAgent") {
-        guard clock.now < deadline else { return false }
+// Only these Apple UI services are eligible to host the confirmation.
+// Bundle identifiers alone are insufficient: require an Apple-signed sender too.
+let promptOwners = ["com.apple.CoreServicesUIAgent", "com.apple.UserNotificationCenter", "com.apple.SecurityAgent"]
+func trustedPromptOwner(_ service: NSRunningApplication) -> Bool {
+    guard let identifier = service.bundleIdentifier, promptOwners.contains(identifier) else { return false }
+    var code: SecCode?
+    var requirement: SecRequirement?
+    let attributes = [kSecGuestAttributePid as String: NSNumber(value: service.processIdentifier)] as CFDictionary
+    guard SecCodeCopyGuestWithAttributes(nil, attributes, [], &code) == errSecSuccess,
+          let code,
+          SecRequirementCreateWithString("anchor apple" as CFString, [], &requirement) == errSecSuccess,
+          let requirement else { return false }
+    return SecCodeCheckValidity(code, [], requirement) == errSecSuccess
+}
+struct PromptWindow {
+    let pid: pid_t
+    let window: AXUIElement
+    let labels: [String]
+    let buttons: [(String, AXUIElement)]
+    let complete: Bool
+}
+struct PromptScan {
+    var windows = [PromptWindow]()
+    var complete = true
+    var owners = [String]()
+}
+func childElements(_ element: AXUIElement, _ key: CFString) -> (elements: [AXUIElement], complete: Bool) {
+    var value: CFTypeRef?
+    let status = AXUIElementCopyAttributeValue(element, key, &value)
+    if status == .noValue { return ([], true) }
+    if status == .attributeUnsupported && key == kAXChildrenAttribute as CFString { return ([], true) }
+    guard status == .success, let elements = value as? [AXUIElement] else { return ([], false) }
+    return (elements, true)
+}
+func scanPromptWindows(until deadline: ContinuousClock.Instant) -> PromptScan {
+    var result = PromptScan()
+    guard AXIsProcessTrusted() else { result.complete = false; return result }
+    for service in NSWorkspace.shared.runningApplications where promptOwners.contains(service.bundleIdentifier ?? "") {
+        guard clock.now < deadline else { result.complete = false; break }
+        guard trustedPromptOwner(service) else { result.complete = false; continue }
+        result.owners.append(service.bundleIdentifier!)
         let ax = AXUIElementCreateApplication(service.processIdentifier)
-        AXUIElementSetMessagingTimeout(ax, 0.5)
-        for window in attribute(ax, kAXWindowsAttribute as CFString) as? [AXUIElement] ?? [] {
-            guard clock.now < deadline else { return false }
-            var pending = [window]
+        AXUIElementSetMessagingTimeout(ax, 0.1)
+        let windows = childElements(ax, kAXWindowsAttribute as CFString)
+        guard windows.complete else {
+            result.complete = false; continue
+        }
+        for window in windows.elements {
+            var pending: [(AXUIElement, Int?)] = [(window, nil)]
+            var seen = [AXUIElement]()
             var labels = [String]()
             var buttons = [(String, AXUIElement)]()
-            var visited = 0
-            while let element = pending.popLast(), visited < 100 {
-                guard clock.now < deadline else { return false }
-                visited += 1
+            var complete = true
+            while let (element, inheritedButton) = pending.popLast() {
+                if seen.contains(where: { CFEqual($0, element) }) { continue }
+                guard clock.now < deadline, seen.count < 160 else { complete = false; break }
+                seen.append(element)
+                AXUIElementSetMessagingTimeout(element, 0.1)
+                var owner: pid_t = 0
+                guard AXUIElementGetPid(element, &owner) == .success, owner == service.processIdentifier else {
+                    complete = false; break
+                }
                 let title = attribute(element, kAXTitleAttribute as CFString) as? String ?? ""
                 let role = attribute(element, kAXRoleAttribute as CFString) as? String
-                if role == "AXButton" { buttons.append((title, element)) }
-                if !title.isEmpty { labels.append(title) }
-                if let value = attribute(element, kAXValueAttribute as CFString) as? String { labels.append(value) }
-                pending.append(contentsOf: attribute(element, kAXChildrenAttribute as CFString) as? [AXUIElement] ?? [])
+                let value = attribute(element, kAXValueAttribute as CFString) as? String ?? ""
+                let description = attribute(element, kAXDescriptionAttribute as CFString) as? String ?? ""
+                var buttonIndex = inheritedButton
+                if role == "AXButton" {
+                    buttonIndex = buttons.count
+                    buttons.append((title.isEmpty ? description : title, element))
+                } else if let index = inheritedButton {
+                    // Some AX trees put a button's label in a nested static text node.
+                    if buttons[index].0.isEmpty {
+                        buttons[index].0 = title.isEmpty ? value : title
+                    }
+                } else {
+                    labels.append(contentsOf: [title, value, description].filter { !$0.isEmpty })
+                }
+                let children = childElements(element, kAXChildrenAttribute as CFString)
+                if !children.complete { complete = false; break }
+                pending.append(contentsOf: children.elements.reversed().map { ($0, buttonIndex) })
             }
-            let message = labels.joined(separator: " ").lowercased()
-            guard message.contains(destination.deletingPathExtension().lastPathComponent.lowercased()),
-                  message.contains("downloaded from the internet"),
-                  message.contains("want to open"), buttons.count == 2,
-                  Set(buttons.map { $0.0 }) == ["Cancel", "Open"],
-                  let open = buttons.first(where: { $0.0 == "Open" }) else { continue }
-            return AXUIElementPerformAction(open.1, kAXPressAction as CFString) == .success
+            result.windows.append(PromptWindow(pid: service.processIdentifier, window: window,
+                                               labels: labels, buttons: buttons, complete: complete))
+            if !complete { result.complete = false }
         }
     }
-    return false
+    return result
+}
+var acceptedNames: Set<String> = [destination.deletingPathExtension().lastPathComponent, destination.lastPathComponent]
+for key in ["CFBundleDisplayName", "CFBundleName"] {
+    if let name = bundle.object(forInfoDictionaryKey: key) as? String, !name.isEmpty {
+        acceptedNames.insert(name)
+        acceptedNames.insert(name + ".app")
+    }
+}
+let baseline = scanPromptWindows(until: clock.now.advanced(by: .seconds(5)))
+let baselineCount = baseline.complete ? baseline.windows.count : -1
+let bundleNameDiffers = bundle.object(forInfoDictionaryKey: "CFBundleName") as? String != destination.deletingPathExtension().lastPathComponent
+let hostedConfirmation = automaticConfirmationAllowed(environment: ProcessInfo.processInfo.environment, runID: runID,
+                                                      baselineWindowCount: baselineCount, candidates: 1)
+print("First-open baseline: AX=\(AXIsProcessTrusted()), complete=\(baseline.complete), owner-windows=\(baseline.windows.count), bundle-name-differs-from-install=\(bundleNameDiffers), hosted-confirmation=\(hostedConfirmation).")
+// NSWorkspace is the normal LaunchServices path; no direct executable launch or override flags.
+var launchCompleted = false
+var launchFailed = false
+var completionApp: NSRunningApplication?
+var launchError = "none"
+print("Starting normal LaunchServices open on the quarantined, verified installation.")
+let openConfiguration = NSWorkspace.OpenConfiguration()
+openConfiguration.allowsRunningApplicationSubstitution = false
+NSWorkspace.shared.openApplication(at: destination, configuration: openConfiguration) { app, error in
+    // AppKit calls completion on a concurrent queue; keep all observed state on main.
+    DispatchQueue.main.async {
+        completionApp = app
+        launchFailed = error != nil || app == nil
+        if let error = error as NSError? {
+            let domain = error.domain == NSOSStatusErrorDomain ? "OSStatus" : (error.domain == NSCocoaErrorDomain ? "Cocoa" : "other")
+            launchError = "\(domain):\(error.code)"
+        }
+        launchCompleted = true
+    }
 }
 var launched: NSRunningApplication?
 let launchDeadline = clock.now.advanced(by: .seconds(60))
 var confirmed = false
-while launched == nil && clock.now < launchDeadline {
+var confirmationAttempted = false
+var lastDiagnostic = ""
+while (launched == nil || !launchCompleted) && clock.now < launchDeadline {
     launched = NSRunningApplication.runningApplications(withBundleIdentifier: appID)
         .first { $0.isFinishedLaunching && $0.bundleURL?.standardizedFileURL == destination.standardizedFileURL }
-    if launched == nil {
-        if !confirmed { confirmed = confirmStandardFirstOpen(until: launchDeadline) }
-        if !opener.isRunning && opener.terminationStatus != 0 { failInstalled("LaunchServices returned an error") }
-        tick(0.25)
+    if launchCompleted && launchFailed { failInstalled("LaunchServices returned an error (\(launchError))") }
+    if !confirmationAttempted {
+        let scan = scanPromptWindows(until: min(launchDeadline, clock.now.advanced(by: .seconds(3))))
+        let decisions = scan.windows.map {
+            firstOpenDecision(labels: $0.labels, buttons: $0.buttons.map { $0.0 }, complete: $0.complete, names: acceptedNames)
+        }
+        let eligible = scan.windows.indices.filter { decisions[$0] == .eligible }
+        // Log only policy categories, counts and fixed Apple identifiers. Never AX text or paths.
+        let diagnostic = "owners=\(scan.owners.sorted().joined(separator: ",")), windows=\(scan.windows.count), complete=\(scan.complete), decisions=\(decisions.map { $0.rawValue }.joined(separator: ","))"
+        if diagnostic != lastDiagnostic { print("First-open observation: " + diagnostic); lastDiagnostic = diagnostic }
+        if scan.complete, scan.windows.count == 1,
+           automaticConfirmationAllowed(environment: ProcessInfo.processInfo.environment, runID: runID,
+                                        baselineWindowCount: baselineCount, candidates: eligible.count),
+           let index = eligible.first {
+            let candidate = scan.windows[index]
+            // Re-read the same window and button immediately before the single action.
+            let fresh = scanPromptWindows(until: min(launchDeadline, clock.now.advanced(by: .seconds(3))))
+            if fresh.complete, fresh.windows.count == 1, let current = fresh.windows.first,
+               current.pid == candidate.pid, CFEqual(current.window, candidate.window),
+               firstOpenDecision(labels: current.labels, buttons: current.buttons.map { $0.0 },
+                                 complete: current.complete, names: acceptedNames) == .eligible,
+               let sender = NSRunningApplication(processIdentifier: current.pid), trustedPromptOwner(sender),
+               let open = current.buttons.first(where: { $0.0 == "Open" }),
+               candidate.buttons.contains(where: { $0.0 == "Open" && CFEqual($0.1, open.1) }) {
+                confirmationAttempted = true
+                confirmed = AXUIElementPerformAction(open.1, kAXPressAction as CFString) == .success
+            }
+        }
     }
+    tick(0.25)
 }
-print("Launch observation: normal first-open dialog confirmed=\(confirmed), Accessibility available=\(AXIsProcessTrusted()), open command still running=\(opener.isRunning).")
-guard finishTool(opener, by: Date().addingTimeInterval(5)), opener.terminationStatus == 0 else {
+let runningMatches = NSRunningApplication.runningApplications(withBundleIdentifier: appID)
+let exactMatches = runningMatches.filter { $0.bundleURL?.standardizedFileURL == destination.standardizedFileURL }
+print("Launch observation: normal first-open dialog confirmed=\(confirmed), confirmation-attempted=\(confirmationAttempted), Accessibility available=\(AXIsProcessTrusted()), LaunchServices completion=\(launchCompleted), error=\(launchError), matching-bundle-processes=\(runningMatches.count), exact-path-processes=\(exactMatches.count), exact-path-finished=\(exactMatches.filter { $0.isFinishedLaunching }.count).")
+guard launchCompleted, !launchFailed,
+      completionApp?.bundleURL?.standardizedFileURL == destination.standardizedFileURL,
+      completionApp?.processIdentifier == launched?.processIdentifier else {
     failInstalled("normal LaunchServices open did not complete successfully", app: launched)
 }
 guard let app = launched, app.bundleIdentifier == appID,
