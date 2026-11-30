@@ -41,6 +41,8 @@ jobs:
           PYTHON
       - name: Validate offline reader contracts
         run: python3 -I -S -B scripts/check_reader_contracts.py
+      - name: Verify distribution inventory with synthetic app bundles
+        run: python3 -I -S -B scripts/test_verify_distribution_runtime.py
 
   macos:
     name: Source, tests and ad-hoc build

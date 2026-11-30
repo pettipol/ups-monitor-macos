@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       sha256:
-        description: Expected SHA-256 of the fixed-name macOS arm64 ZIP
+        description: Expected SHA-256 of the fixed-name macOS arm64 DMG
         required: true
         type: string
 
@@ -17,9 +17,8 @@ permissions:
 
 jobs:
   verify:
-    # Dedicated Apple-silicon macOS runner with a GUI session.
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Check out trusted verifier from main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -28,7 +27,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
 
-      - name: Verify release, digest, signatures, Gatekeeper and normal launch
+      - name: Verify DMG, mounted app, and installed app
         env:
           GH_TOKEN: ${{ github.token }}
           ACCEPTANCE_DOWNLOAD_URL: ${{ secrets.UPS_ACCEPTANCE_DOWNLOAD_URL }}
@@ -39,18 +38,26 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
-          trap 'rm -f "$RUNNER_TEMP/acceptance-download.curl" "$RUNNER_TEMP/curl-error.txt"' EXIT
+          DMG="$RUNNER_TEMP/distribution.dmg"
+          MOUNT="$RUNNER_TEMP/dmg-volume"
+          MOUNT_ATTACHED=0
+          cleanup() {
+            if [[ "$MOUNT_ATTACHED" == 1 ]]; then
+              /usr/bin/hdiutil detach "$MOUNT" >/dev/null 2>&1 || echo 'CLEANUP_INCOMPLETE: could not detach the verification volume.' >&2
+            fi
+            rmdir "$MOUNT" 2>/dev/null || true
+            rm -f "$RUNNER_TEMP/acceptance-download.curl" "$RUNNER_TEMP/curl-error.txt" "$RUNNER_TEMP/dmg-signature.txt" "$RUNNER_TEMP/dmg-assessment.txt" "$RUNNER_TEMP/mount.txt"
+          }
+          trap cleanup EXIT
           [[ "$DISPATCH_REF" == "refs/heads/main" ]] || { echo 'FAIL: dispatch this verifier from main.' >&2; exit 1; }
           [[ "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-[0-9A-Za-z.-]+(-acceptance)?$ ]] || { echo 'FAIL: unsupported release tag.' >&2; exit 1; }
           [[ "$EXPECTED_SHA256" =~ ^[A-Fa-f0-9]{64}$ ]] || { echo 'FAIL: SHA-256 must contain 64 hexadecimal characters.' >&2; exit 1; }
           VERSION=${RELEASE_TAG#v}
           VERSION=${VERSION%-acceptance}
-          ASSET="UPS-Monitor-${VERSION}-macOS-arm64.zip"
+          ASSET="UPS-Monitor-${VERSION}-macOS-arm64.dmg"
           export ASSET
 
-          ZIP="$RUNNER_TEMP/distribution.zip"
-          # Prefer the owner-supplied CDN URL for the prepublication acceptance draft.
-          # GitHub's release-tag endpoint may hide draft metadata/assets from read-only tokens.
+          # For the prepublication acceptance draft, prefer the owner's short-lived CDN URL.
           if [[ "$RELEASE_TAG" == *-acceptance && -n "$ACCEPTANCE_DOWNLOAD_URL" ]] || \
              ! RELEASE_JSON=$(gh api "repos/${REPOSITORY}/releases/tags/${RELEASE_TAG}" 2>/dev/null); then
             [[ "$RELEASE_TAG" == *-acceptance && -n "$ACCEPTANCE_DOWNLOAD_URL" ]] || {
@@ -65,7 +72,7 @@ jobs:
           from urllib.parse import urlsplit
           value = os.environ['ACCEPTANCE_DOWNLOAD_URL']
           parsed = urlsplit(value)
-          if (parsed.scheme != 'https' or parsed.hostname not in
+          if (len(value) > 16384 or parsed.scheme != 'https' or parsed.hostname not in
                   {'release-assets.githubusercontent.com', 'objects.githubusercontent.com'} or
                   parsed.username is not None or parsed.password is not None or
                   parsed.port not in (None, 443) or parsed.fragment or not parsed.query or
@@ -77,124 +84,87 @@ jobs:
           PY
             HTTP_STATUS=$(curl --config "$URL_CONFIG" --proto '=https' --connect-timeout 15 \
               --max-time 180 --max-filesize 2000000000 --silent --show-error \
-              --output "$ZIP" --write-out '%{http_code}' 2>"$RUNNER_TEMP/curl-error.txt") || {
+              --output "$DMG" --write-out '%{http_code}' 2>"$RUNNER_TEMP/curl-error.txt") || {
                 rm -f "$URL_CONFIG" "$RUNNER_TEMP/curl-error.txt"
                 echo 'FAIL: temporary acceptance asset download failed; URL details were suppressed.' >&2
                 exit 1
               }
             rm -f "$URL_CONFIG" "$RUNNER_TEMP/curl-error.txt"
-            [[ "$HTTP_STATUS" == 200 ]] || { echo 'FAIL: temporary acceptance download did not return HTTP 200 (redirects are not followed).' >&2; exit 1; }
-            echo 'PASS: downloaded the acceptance asset through the short-lived read-only URL.'
+            [[ "$HTTP_STATUS" == 200 ]] || { echo 'FAIL: temporary acceptance download did not return HTTP 200; redirects are not followed.' >&2; exit 1; }
+            echo 'PASS: downloaded the acceptance DMG through the short-lived read-only URL.'
           else
             export RELEASE_JSON ASSET RELEASE_TAG
             ASSET_ID=$(python3 -I -S -B - <<'PY'
-          import json, os, sys
+          import json, os
           release = json.loads(os.environ['RELEASE_JSON'])
           if release.get('tag_name') != os.environ['RELEASE_TAG']:
               raise SystemExit('FAIL: release tag mismatch')
           if release.get('draft'):
-              raise SystemExit('FAIL: draft asset requires the short-lived acceptance URL secret')
-          matches = [a for a in release.get('assets', []) if a.get('name') == os.environ['ASSET']]
-          if len(matches) != 1 or matches[0].get('state') != 'uploaded':
-              raise SystemExit('FAIL: expected exactly one uploaded fixed-name asset')
-          asset = matches[0]
-          if not (0 < asset.get('size', 0) <= 2_000_000_000):
-              raise SystemExit('FAIL: asset size is outside the permitted range')
-          print(asset['id'])
+              raise SystemExit('FAIL: draft requires the short-lived acceptance URL secret')
+          assets = release.get('assets', [])
+          matches = [asset for asset in assets if asset.get('name') == os.environ['ASSET']]
+          if len(assets) != 1 or len(matches) != 1 or matches[0].get('state') != 'uploaded':
+              raise SystemExit('FAIL: release must contain exactly one uploaded fixed-name DMG')
+          if not (0 < matches[0].get('size', 0) <= 2_000_000_000):
+              raise SystemExit('FAIL: DMG size is outside the permitted range')
+          print(matches[0]['id'])
           PY
             )
-            gh api -H 'Accept: application/octet-stream' "repos/${REPOSITORY}/releases/assets/${ASSET_ID}" > "$ZIP"
+            gh api -H 'Accept: application/octet-stream' "repos/${REPOSITORY}/releases/assets/${ASSET_ID}" > "$DMG"
           fi
           unset GH_TOKEN ACCEPTANCE_DOWNLOAD_URL RELEASE_JSON
-          ACTUAL_SHA256=$(shasum -a 256 "$ZIP" | awk '{print $1}')
-          ZIP_SIZE=$(stat -f '%z' "$ZIP")
-          (( ZIP_SIZE > 0 && ZIP_SIZE <= 2000000000 )) || { echo 'FAIL: downloaded ZIP size is outside the permitted range.' >&2; exit 1; }
+          ACTUAL_SHA256=$(shasum -a 256 "$DMG" | awk '{print $1}')
+          DMG_SIZE=$(stat -f '%z' "$DMG")
+          (( DMG_SIZE > 0 && DMG_SIZE <= 2000000000 )) || { echo 'FAIL: downloaded DMG size is outside the permitted range.' >&2; exit 1; }
           ACTUAL_SHA256_NORMALIZED=$(printf '%s' "$ACTUAL_SHA256" | tr '[:upper:]' '[:lower:]')
           EXPECTED_SHA256_NORMALIZED=$(printf '%s' "$EXPECTED_SHA256" | tr '[:upper:]' '[:lower:]')
-          [[ "$ACTUAL_SHA256_NORMALIZED" == "$EXPECTED_SHA256_NORMALIZED" ]] || { echo 'FAIL: ZIP SHA-256 mismatch.' >&2; exit 1; }
-          echo 'PASS: release asset digest matches the supplied SHA-256.'
+          [[ "$ACTUAL_SHA256_NORMALIZED" == "$EXPECTED_SHA256_NORMALIZED" ]] || { echo 'FAIL: DMG SHA-256 mismatch.' >&2; exit 1; }
+          echo 'PASS: DMG SHA-256 matches the supplied digest.'
 
-          # Reject traversal, special files, duplicate paths and escaping symlinks
-          # before using Apple's Archive Utility (ditto) to preserve app symlinks.
-          EXTRACT="$RUNNER_TEMP/unpacked"
-          mkdir -m 700 "$EXTRACT"
-          python3 -I -S -B - "$ZIP" <<'PY'
-          import os, stat, sys, unicodedata, zipfile
-          archive = zipfile.ZipFile(sys.argv[1])
-          infos = archive.infolist()
-          if not infos or len(infos) > 100_000:
-              raise SystemExit('FAIL: ZIP has an invalid entry count')
-          seen, links, total, paths = set(), [], 0, set()
-          sidecars = []
-          root = 'UPS Monitor.app'
-          for info in infos:
-              name = info.filename
-              if not name or name.startswith('/') or '\\' in name or '//' in name or any(ord(c) < 32 for c in name):
-                  raise SystemExit('FAIL: unsafe ZIP path')
-              parts = name.rstrip('/').split('/')
-              if any(p in ('', '.', '..') or ':' in p for p in parts):
-                  raise SystemExit('FAIL: ZIP must contain only the expected app bundle')
-              key = unicodedata.normalize('NFD', name.rstrip('/')).casefold()
-              if key in seen:
-                  raise SystemExit('FAIL: duplicate or case-colliding ZIP path')
-              seen.add(key)
-              mode = info.external_attr >> 16
-              kind = stat.S_IFMT(mode)
-              if info.flag_bits & 1:
-                  raise SystemExit('FAIL: encrypted ZIP entries are unsupported')
-              if kind not in (0, stat.S_IFREG, stat.S_IFDIR, stat.S_IFLNK):
-                  raise SystemExit('FAIL: ZIP contains a special file')
-              total += info.file_size
-              if total > 4_000_000_000:
-                  raise SystemExit('FAIL: ZIP expands beyond the size limit')
-              if parts[0] == '__MACOSX':
-                  if len(parts) == 1 and kind in (0, stat.S_IFDIR):
-                      continue
-                  if len(parts) < 2 or parts[1] != root:
-                      raise SystemExit('FAIL: unexpected __MACOSX sidecar path')
-                  target = parts[1:]
-                  if target[-1].startswith('._'):
-                      target[-1] = target[-1][2:]
-                      if not target[-1]:
-                          raise SystemExit('FAIL: invalid AppleDouble sidecar name')
-                      sidecars.append((tuple(target), kind))
-                  elif kind != stat.S_IFDIR:
-                      raise SystemExit('FAIL: __MACOSX entries must be AppleDouble sidecars or directories')
-                  else:
-                      sidecars.append((tuple(target), stat.S_IFDIR))
+          IMAGE_FORMAT=$(/usr/bin/hdiutil imageinfo -format "$DMG" 2>/dev/null) || { echo 'FAIL: invalid disk image.' >&2; exit 1; }
+          [[ "$IMAGE_FORMAT" == 'UDZO' ]] || { echo 'FAIL: expected an Apple silicon UDZO disk image.' >&2; exit 1; }
+          /usr/bin/codesign --verify --strict "$DMG" >"$RUNNER_TEMP/dmg-signature.txt" 2>&1 || { echo 'FAIL: DMG code signature verification failed.' >&2; exit 1; }
+          /usr/bin/codesign --display --verbose=4 "$DMG" >>"$RUNNER_TEMP/dmg-signature.txt" 2>&1 || { echo 'FAIL: DMG signer metadata unavailable.' >&2; exit 1; }
+          /usr/bin/grep -q '^Authority=Developer ID Application:' "$RUNNER_TEMP/dmg-signature.txt" || { echo 'FAIL: DMG is not signed by Developer ID Application.' >&2; exit 1; }
+          /usr/bin/xcrun stapler validate "$DMG" >"$RUNNER_TEMP/dmg-signature.txt" 2>&1 || { echo 'FAIL: DMG notarization ticket validation failed.' >&2; exit 1; }
+          /usr/sbin/spctl --assess --type open --context context:primary-signature --verbose=4 "$DMG" >"$RUNNER_TEMP/dmg-assessment.txt" 2>&1 || { echo 'FAIL: Gatekeeper rejected the notarized DMG.' >&2; exit 1; }
+          /usr/bin/grep -q 'Notarized Developer ID' "$RUNNER_TEMP/dmg-assessment.txt" || { echo 'FAIL: Gatekeeper did not report Notarized Developer ID for the DMG.' >&2; exit 1; }
+          echo 'PASS: signed UDZO DMG, stapled ticket and Gatekeeper open assessment.'
+
+          mkdir -m 700 "$MOUNT"
+          /usr/bin/hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$MOUNT" "$DMG" >"$RUNNER_TEMP/mount.txt" 2>&1 || { echo 'FAIL: read-only DMG mount failed.' >&2; exit 1; }
+          MOUNT_ATTACHED=1
+          export MOUNT
+          python3 -I -S -B - <<'PY'
+          import os, stat
+          root = os.environ['MOUNT']
+          allowed = {
+              'UPS Monitor.app', '.DS_Store', '.VolumeIcon.icns', '.localized',
+              '.fseventsd', '.Spotlight-V100', '.Trashes', '.TemporaryItems',
+              '.DocumentRevisions-V100', '.metadata_never_index', '.apdisk',
+              '.com.apple.timemachine.donotpresent',
+          }
+          entries = list(os.scandir(root))
+          names = {entry.name for entry in entries}
+          if 'UPS Monitor.app' not in names or names - allowed:
+              raise SystemExit('FAIL: mounted volume must contain the expected app and only known macOS structural files')
+          app = os.path.join(root, 'UPS Monitor.app')
+          if not stat.S_ISDIR(os.lstat(app).st_mode):
+              raise SystemExit('FAIL: mounted app is not a real directory')
+          directory_entries = {'.fseventsd', '.Spotlight-V100', '.Trashes', '.TemporaryItems', '.DocumentRevisions-V100'}
+          file_entries = allowed - {'UPS Monitor.app'} - directory_entries
+          for entry in entries:
+              if entry.name == 'UPS Monitor.app':
                   continue
-              if parts[0] != root:
-                  raise SystemExit('FAIL: ZIP must contain only the expected app bundle')
-              paths.add(tuple(parts))
-              if kind == stat.S_IFLNK:
-                  target = archive.read(info).decode('utf-8')
-                  if not target or target.startswith('/') or '\\' in target:
-                      raise SystemExit('FAIL: unsafe symlink target')
-                  stack = parts[:-1]
-                  for component in target.split('/'):
-                      if component in ('', '.'):
-                          continue
-                      if component == '..':
-                          if len(stack) <= 1:
-                              raise SystemExit('FAIL: symlink escapes app bundle')
-                          stack.pop()
-                      else:
-                          stack.append(component)
-                  links.append((parts, target))
-          link_paths = {tuple(parts) for parts, _ in links}
-          for parts in paths:
-              if any(tuple(parts[:i]) in link_paths for i in range(1, len(parts))):
-                  raise SystemExit('FAIL: ZIP places entries beneath a symlink')
-          for target, kind in sidecars:
-              if target not in paths:
-                  raise SystemExit('FAIL: AppleDouble sidecar has no matching app entry')
-              if kind == stat.S_IFDIR and target not in paths:
-                  raise SystemExit('FAIL: invalid AppleDouble directory')
+              mode = entry.stat(follow_symlinks=False).st_mode
+              if entry.name in directory_entries and not stat.S_ISDIR(mode):
+                  raise SystemExit('FAIL: macOS structural directory has the wrong type')
+              if entry.name in file_entries and not stat.S_ISREG(mode):
+                  raise SystemExit('FAIL: macOS structural file has the wrong type')
+          print('PASS: mounted volume contains only the expected app and recognized macOS structural entries.')
           PY
-          /usr/bin/ditto -x -k --rsrc --extattr "$ZIP" "$EXTRACT"
-          APP="$EXTRACT/UPS Monitor.app"
-          [[ -d "$APP" && ! -L "$APP" ]] || { echo 'FAIL: extracted app bundle is missing.' >&2; exit 1; }
-          bash scripts/verify-distribution-app.sh "$APP"
+          APP="$MOUNT/UPS Monitor.app"
+          bash scripts/verify-distribution-app.sh --in-notarized-dmg "$APP"
 
           # A hosted runner without an interactive WindowServer cannot qualify a GUI launch.
           if swift - "$APP" "$RUN_ID" <<'SWIFT'
@@ -207,7 +177,7 @@ jobs:
           let source = URL(fileURLWithPath: args[1]).standardizedFileURL
           let runID = args[2]
           guard CGSessionCopyCurrentDictionary() != nil else {
-              fputs("GUI_SESSION_UNAVAILABLE: static checks passed; app and widget launch not verified.\n", stderr)
+              fputs("GUI_SESSION_UNAVAILABLE: static mounted-app checks passed; install and launch were not verified.\n", stderr)
               exit(20)
           }
           guard let bundle = Bundle(url: source),
@@ -251,18 +221,10 @@ jobs:
           quarantine.executableURL = URL(fileURLWithPath: "/usr/bin/xattr")
           quarantine.arguments = ["-w", "com.apple.quarantine", "0081;\(Int(Date().timeIntervalSince1970));GitHub Actions;", destination.path]
           runTool(quarantine, failure: "could not mark installed app as quarantined for Gatekeeper assessment")
-          let installedVerify = Process()
-          installedVerify.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
-          installedVerify.arguments = ["--verify", "--deep", "--strict", destination.path]
-          runTool(installedVerify, failure: "installed copy failed strict signature verification")
-          let installedTicket = Process()
-          installedTicket.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
-          installedTicket.arguments = ["stapler", "validate", destination.path]
-          runTool(installedTicket, failure: "installed copy failed stapled ticket validation")
-          let gatekeeper = Process()
-          gatekeeper.executableURL = URL(fileURLWithPath: "/usr/sbin/spctl")
-          gatekeeper.arguments = ["--assess", "--type", "execute", destination.path]
-          runTool(gatekeeper, failure: "Gatekeeper rejected the quarantined installed copy")
+          let verifier = Process()
+          verifier.executableURL = URL(fileURLWithPath: "/bin/bash")
+          verifier.arguments = ["scripts/verify-distribution-app.sh", "--in-notarized-dmg", destination.path]
+          runTool(verifier, failure: "installed app signature, inventory or Gatekeeper verification failed")
           guard NSRunningApplication.runningApplications(withBundleIdentifier: appID).isEmpty else {
               failInstalled("same bundle identifier was already running")
           }
@@ -277,13 +239,12 @@ jobs:
                   .first { $0.isFinishedLaunching && $0.bundleURL?.standardizedFileURL == destination.standardizedFileURL }
               if launched == nil { Thread.sleep(forTimeInterval: 0.2) }
           }
-          guard let app = launched,
-                app.bundleIdentifier == appID,
+          guard let app = launched, app.bundleIdentifier == appID,
                 app.bundleURL?.standardizedFileURL == destination.standardizedFileURL,
                 app.processIdentifier > 0 else {
-              failInstalled("normal LaunchServices open did not yield the exact installed app PID")
+              failInstalled("normal launch did not yield the exact installed app PID")
           }
-          print("PASS: normal launch observed for exact app bundle; PID \(app.processIdentifier).")
+          print("PASS: normal launch observed for exact installed bundle; PID \(app.processIdentifier).")
           func registeredWidget() -> Bool {
               let outputURL = manager.temporaryDirectory.appendingPathComponent("pluginkit-\(UUID().uuidString).txt")
               defer { try? manager.removeItem(at: outputURL) }
@@ -320,20 +281,23 @@ jobs:
             {
               echo '## Distributed app verification: incomplete'
               if [[ "$SWIFT_STATUS" -eq 20 ]]; then
-                echo '- GUI_SESSION_UNAVAILABLE: static checks passed; app launch, WidgetKit registration and normal quit were not verified.'
+                echo '- GUI_SESSION_UNAVAILABLE: DMG and mounted app static checks passed; installed launch, widget registration and normal quit were not verified.'
               else
-                echo "- GUI acceptance checks failed with status $SWIFT_STATUS; inspect the step log for the specific result."
+                echo "- GUI/install acceptance checks failed with status $SWIFT_STATUS; inspect the step log for the specific result."
               fi
             } >> "$GITHUB_STEP_SUMMARY"
             exit "$SWIFT_STATUS"
           fi
 
+          /usr/bin/hdiutil detach "$MOUNT" >/dev/null
+          MOUNT_ATTACHED=0
           {
             echo '## Distributed app verification'
             echo "- Release: $RELEASE_TAG"
             echo "- Asset: $ASSET"
             echo "- SHA-256: $ACTUAL_SHA256"
-            echo '- Static Developer ID, hardened runtime, stapled ticket and Gatekeeper checks passed.'
-            echo '- GUI session launch, installed bundle identity/PID, WidgetKit extension registration and normal quit passed.'
+            echo '- Signed UDZO DMG, stapled container ticket, and Gatekeeper open assessment passed.'
+            echo '- Mounted app and quarantined installed app passed the five-signature/runtime inventory verifier.'
+            echo '- Normal launch, exact installed bundle PID, WidgetKit registration, and normal quit passed.'
             echo '- Widget rendering and UPS hardware behavior were not tested.'
           } >> "$GITHUB_STEP_SUMMARY"
