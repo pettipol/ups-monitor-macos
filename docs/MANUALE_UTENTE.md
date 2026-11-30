@@ -131,3 +131,10 @@ Per sicurezza, v1 è in sola lettura: non offre comandi di spegnimento, test,
 calibrazione, cicalino o configurazione dell’UPS. Non installare o attivare
 daemon o driver come scorciatoia diagnostica. Consulta [ambito del progetto](../README.md)
 e [controlli di rilascio](RELEASE_CHECKLIST.md).
+## Novità del widget nei sorgenti della preview.5
+
+Fai clic in un punto qualsiasi del widget piccolo o medio per aprire i dettagli dell’app. Un secondo clic riporta davanti la stessa finestra. **App status** mostra il lettore selezionato e lo stato della lettura. Una sessione Managed ha i propri comandi Start e Stop e indica il suo stato.
+
+Se Apple fornisce solo dati di base, il widget mostra carica, stato al momento della lettura e indicazioni per avviare le letture avanzate. Se alcune misure avanzate sono presenti, il widget medio le mostra. Uno zero riportato e un errore esplicito mantengono le rispettive etichette. L’orario indica quando è stata osservata l’ultima misura. Aprire i dettagli lascia invariata l’acquisizione.
+
+![Widget medio con un campione Apple sintetico e le indicazioni per le letture avanzate](images/widget-apple-basic-preview5-synthetic.png)

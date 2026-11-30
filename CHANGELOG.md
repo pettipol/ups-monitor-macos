@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.0-preview.5] - Source preview
+
+- Clicking the small or medium widget opens the app’s details window. Opening details leaves the selected reader and its acquisition state intact.
+- The Apple widget explains where to find advanced measurements when macOS reports only basic data. A partial sample keeps the available values, including zero and explicit quality indicators. Status text identifies the last acquisition and power state at the time of capture.
+
 ## [0.1.0-preview.4] - Source preview
 
 - Use the USB reader's observation times for managed energy estimates. The app and widget report the elapsed time covered by valid power readings.

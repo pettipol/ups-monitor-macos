@@ -33,7 +33,7 @@ final class UPSWidgetViewTests: XCTestCase {
         XCTAssertEqual(UPSWidgetPresentation.chargeValue(zeroCharge), "0%")
         XCTAssertEqual(UPSWidgetPresentation.chargeValue(missingCharge), "Not reported")
         XCTAssertEqual(UPSWidgetPresentation.stateLabel(payload: active, date: date), "Last capture")
-        XCTAssertEqual(UPSWidgetPresentation.statusLine(payload: active, date: date), "Last capture · On line")
+        XCTAssertEqual(UPSWidgetPresentation.statusLine(payload: active, date: date), "Last read · On line at capture")
         XCTAssertEqual(UPSWidgetPresentation.ageLabel(zeroCharge, date: date.addingTimeInterval(45)), "45 sec ago")
         XCTAssertTrue(UPSWidgetPresentation.isStale(payload: active, date: date.addingTimeInterval(45)))
         XCTAssertEqual(UPSWidgetPresentation.stateLabel(payload: active, date: date.addingTimeInterval(45)), "Stale capture")

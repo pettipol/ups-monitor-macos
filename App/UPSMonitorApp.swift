@@ -8,12 +8,20 @@ struct UPSMonitorApp: App {
     @NSApplicationDelegateAdaptor(MonitorApplicationDelegate.self) private var appDelegate
 
     var body: some Scene {
-        WindowGroup("UPS Monitor", id: "details") {
+        Window("UPS Monitor", id: "details") {
             MonitorWindow(model: model)
                 .task { appDelegate.model = model; await model.startIfNeeded() }
                 .frame(minWidth: 640, minHeight: 520)
+                .onOpenURL { url in
+                    guard WidgetAppLink.isDetailsURL(url) else { return }
+                    WidgetAppLink.activateDetailsWindow()
+                }
+                .handlesExternalEvents(preferring: [WidgetAppLink.detailsURL.absoluteString],
+                                       allowing: [WidgetAppLink.detailsURL.absoluteString])
+                .background(DetailsWindowIdentityView())
         }
         .defaultSize(width: 900, height: 740)
+        .handlesExternalEvents(matching: [WidgetAppLink.detailsURL.absoluteString])
         .commands {
             CommandGroup(replacing: .newItem) {}
             WidgetStatusCommands(model: model)
@@ -27,6 +35,57 @@ struct UPSMonitorApp: App {
                 .task { appDelegate.model = model; await model.startIfNeeded() }
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+private enum WidgetAppLink {
+    static let detailsWindowIdentifier = "org.openupsmonitor.details-window"
+
+    static var detailsURL: URL {
+        var components = URLComponents()
+        components.scheme = Bundle.main.bundleIdentifier ?? "org.openupsmonitor.mac.preview"
+        components.host = "widget"
+        components.path = "/details"
+        return components.url!
+    }
+
+    static func isDetailsURL(_ url: URL) -> Bool {
+        url.absoluteString == detailsURL.absoluteString
+    }
+
+    @MainActor
+    static func activateDetailsWindow() {
+        Task { @MainActor in
+            let application = NSApplication.shared
+            application.activate(ignoringOtherApps: true)
+            for _ in 0..<20 {
+                if let window = application.windows.first(where: {
+                    $0.identifier?.rawValue == detailsWindowIdentifier
+                }) {
+                    window.makeKeyAndOrderFront(nil)
+                    application.activate(ignoringOtherApps: true)
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
+    }
+}
+
+private struct DetailsWindowIdentityView: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let view = DetailsWindowIdentityNSView(frame: .zero)
+        view.isHidden = true
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
+
+private final class DetailsWindowIdentityNSView: NSView {
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        window?.identifier = NSUserInterfaceItemIdentifier(WidgetAppLink.detailsWindowIdentifier)
     }
 }
 
@@ -190,6 +249,24 @@ private struct MonitorWindow: View {
             .padding(.horizontal, 18)
             .padding(.vertical, 10)
             Divider()
+
+            if !model.isManagedMode {
+                let source = model.isSyntheticMode ? model.syntheticModeTitle : model.backend.title
+                let value = "\(source) · \(UPSMonitorFormatters.readStateLabel(model.readState)) · Managed session inactive"
+                HStack {
+                    Text("App status")
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    Text(value)
+                        .multilineTextAlignment(.trailing)
+                }
+                .font(.caption)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 8)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("App status: \(value)")
+                Divider()
+            }
 
             if model.isSupervisedSession {
                 Label("Supervised session · unqualified", systemImage: "externaldrive.badge.timemachine")
