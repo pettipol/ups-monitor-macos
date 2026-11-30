@@ -176,6 +176,8 @@ The [H16 trial](docs/COMPATIBILITY.md#smc1500i-continuous-app-and-widget) covers
 
 ## Documentation
 
+Visit the [project website](https://pettipol.github.io/ups-monitor-macos/) or start with the [English user manual](docs/USER_MANUAL.md) and [manuale in italiano](docs/MANUALE_UTENTE.md). The manuals explain the difference between Apple and Managed readings, widget sizes and how to interpret a stale capture. [GUI and backend test results](docs/PRODUCT_QA.md).
+
 | Topic | Document |
 |---|---|
 | Architecture and app host | [Architecture](docs/ARCHITECTURE.md) · [App host](docs/APP_HOST.md) |
