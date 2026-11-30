@@ -75,6 +75,10 @@ public actor NUTOperationalSampleReader {
     }
 
     public func read() async throws -> [MonitorSnapshot] {
+        try await readWithTiming().map(\.snapshot)
+    }
+
+    public func readWithTiming() async throws -> [MonitorReading] {
         guard !becameTerminal else { throw NUTContinuousSampleReaderError.terminalSession }
         let now = clock()
         let monotonicNow = monotonicClock()
@@ -99,7 +103,7 @@ public actor NUTOperationalSampleReader {
     }
 
     private func project(_ envelope: EnvelopeWire, sample: SampleWire,
-                         now: Date, monotonicNow: TimeInterval) throws -> MonitorSnapshot {
+                         now: Date, monotonicNow: TimeInterval) throws -> MonitorReading {
         guard envelope.sourceID == expectedSourceID, envelope.sessionID == expectedSessionID else {
             throw NUTContinuousSampleReaderError.wrongIdentity
         }
@@ -151,7 +155,14 @@ public actor NUTOperationalSampleReader {
         staticNominalValues = values.staticNominals
         if sessionStartedAtUnixMS == nil { sessionStartedAtUnixMS = envelope.startedAtUnixMS }
         lastPublishedAtUnixMS = envelope.publishedAtUnixMS
-        return result
+        let powerObservedMilliseconds = values.upsRealPowerObservedMilliseconds
+        guard let timing = MonitorOperationalSampleTiming(
+            sequence: sample.sequence, slot: sample.slot, missedSlots: sample.missedSlots,
+            elapsedMilliseconds: sample.elapsedMS,
+            upsRealPowerObservedElapsedMilliseconds: powerObservedMilliseconds,
+            upsRealPowerObservedAt: values.upsRealPowerObservedAt
+        ) else { throw NUTContinuousSampleReaderError.invalidSample }
+        return MonitorReading(snapshot: result, operationalSampleTiming: timing)
     }
 
     private static func decodeEnvelope(_ data: Data, now: Date) throws -> EnvelopeWire {
@@ -358,8 +369,12 @@ public actor NUTOperationalSampleReader {
         try validateDerived(name: .upsPower, loadName: .experimentalApparentLoad, nominalName: .upsPowerNominal,
                             fields: fieldValues, fieldDates: fieldDates)
         guard let capturedAt = captureDates.min() else { throw NUTContinuousSampleReaderError.noFreshTelemetry }
+        let powerField = fieldValues[FieldName.upsRealPower.rawValue]!
         return ProjectedValues(metrics: output, capturedAt: capturedAt, statusField: statusField,
-                               statusDate: statusDate, staticNominals: nextStaticNominals)
+                               statusDate: statusDate, staticNominals: nextStaticNominals,
+                               upsRealPowerObservedMilliseconds: powerField.state == .observed
+                                   ? powerField.observedMS : nil,
+                               upsRealPowerObservedAt: fieldDates[FieldName.upsRealPower.rawValue])
     }
 
     private func validateDerived(name: FieldName, loadName: FieldName, nominalName: FieldName,
@@ -559,6 +574,8 @@ public actor NUTOperationalSampleReader {
         var statusField: FieldWire
         var statusDate: Date?
         var staticNominals: [String: (value: String, observedMS: Int)]
+        var upsRealPowerObservedMilliseconds: Int?
+        var upsRealPowerObservedAt: Date?
     }
 }
 

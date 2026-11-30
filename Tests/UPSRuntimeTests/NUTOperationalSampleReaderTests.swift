@@ -5,6 +5,39 @@ import UPSModel
 import UPSRuntime
 
 final class NUTOperationalSampleReaderTests: XCTestCase {
+    func testReadWithTimingCarriesWireSequenceAndUPSRealPowerObservationClock() async throws {
+        let fixture = try OperationalFixture()
+        defer { fixture.remove() }
+        let elapsed: Int64 = 4_200
+        let powerObserved: Int64 = 4_055
+        let oldestObservation: Int64 = 3_780
+        let receiveDate = fixture.date(atElapsedMS: 5_240)
+        let clock = OperationalReaderClock(date: receiveDate, uptime: 500)
+        var fields = Self.sample(observedMS: powerObserved)
+        fields["battery.charge"] = .observed("82", observedMS: oldestObservation, kind: "reported")
+        try fixture.publish(sample: fields, publishedAt: receiveDate,
+                            sequence: 1, slot: 0, elapsedMS: elapsed)
+        let reader = try await NUTOperationalSampleReader.connect(
+            directoryURL: fixture.directoryURL,
+            clock: { clock.date }, monotonicClock: { clock.uptime }
+        )
+
+        let readings = try await reader.readWithTiming()
+        let reading = try XCTUnwrap(readings.first)
+        let timing = try XCTUnwrap(reading.operationalSampleTiming)
+        XCTAssertEqual(timing.sequence, 1)
+        XCTAssertEqual(timing.slot, 0)
+        XCTAssertEqual(timing.missedSlots, 0)
+        XCTAssertEqual(timing.elapsedMilliseconds, 4_200)
+        XCTAssertEqual(timing.upsRealPowerObservedElapsedMilliseconds, 4_055)
+        let observedAt = try XCTUnwrap(timing.upsRealPowerObservedAt)
+        XCTAssertEqual(observedAt.timeIntervalSince(fixture.date(atElapsedMS: powerObserved)), 0, accuracy: 0.000_001)
+        XCTAssertEqual(reading.snapshot.capturedAt.timeIntervalSince(fixture.date(atElapsedMS: oldestObservation)),
+                       0, accuracy: 0.000_001)
+        let legacyReadings = try await reader.read()
+        XCTAssertEqual(legacyReadings, [reading.snapshot])
+    }
+
     func testActiveV2EnvelopeProjectsFreshValuesAtWideElapsedTime() async throws {
         let fixture = try OperationalFixture()
         defer { fixture.remove() }

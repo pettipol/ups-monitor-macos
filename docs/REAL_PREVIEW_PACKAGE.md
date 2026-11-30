@@ -37,7 +37,7 @@ entrypoint and retains the other eight first-IO modules. Both runtimes retain
 the startup and sample-progress checks. The app opens a managed session only
 after explicit Start in its managed launch mode.
 
-A normal Finder launch uses Apple power sources. In the preview.3 real app,
+A normal Finder launch uses Apple power sources. In the packaged continuous app,
 select **Managed** in the details window, then **Start operational session**.
 Selecting the source leaves the reader idle until Start. Use **Stop session**
 to finish acquisition. After the app confirms that the previous reader has

@@ -8,14 +8,15 @@ Preparation evidence: [CI configuration](CI.md), [validation sequence](VALIDATIO
 [data policy](../PRIVACY.md) and [license inventory](../THIRD_PARTY_NOTICES.md).
 Their presence does not automatically clear any gate below.
 
-## Continuous managed reader, preview.3
+## Continuous managed reader
 
 | Step | Acceptance evidence |
 |---|---|
 | Build the reader and its matching runtime | Fresh native build on Apple silicon, seven generated inputs, full source checkpoints, successful link audit. The frozen stager verifies the signed reader against the audited unsigned bytes and pins all nine runtime modules. [Build and replay](../backend/nut/native-build/cooperative-stop-v1/README.md) |
 | Exercise Stop at the USB write boundary | The synthetic barrier covers cancellation before the ordinary write, a full write, a short write, a failed write and a stuck write. Check ordinary exit or error, EOF and release of the process group. Record real Stop separately. |
 | Verify energy and the UI | Feed known watts and elapsed times. Check Wh, covered duration, a gap, Stop and a new session. Open from Finder, select Managed, Start, Stop and Start again. Verify the medium widget's energy, capture age and stopped state. |
-| Confirm on the SMC1500I | With the operator's window confirmed, record samples and app/widget state. Verify a receipt tied to this launch, normal native exit, both EOFs, process group gone and the owner marker released. Start the second session only after these checks pass. Stop and Quit, and retain both receipts. |
+| Confirm on a target UPS | H17 on preview.3 build 2 completed two normal-app Start/Stop cycles with 10 and 6 valid samples. Both readers exited 0, released USB and reached EOF on both streams. The app quit. The medium desktop widget refreshed asynchronously and matched the app's retained estimate. |
+| Verify power-observation timing | Preview.4 replayed both recorded sessions through the app and widget store with irregular polling delays. Its Wh and coverage agreed with independent integration of active watts on the reader's observation clock. Missing sequences, missed slots and errors interrupt coverage. |
 | Publish the download | Supply corresponding sources, licenses, change notices and checksums beside the signed app. Keep the notary result and the ticket. Verify the downloaded, stapled app on another compatible Mac and identify the exact archive digest tested. [Distribution procedure](DISTRIBUTION_READINESS.md#open-source-distribution-of-the-continuous-monitor) |
 
 ## Foundation
@@ -27,12 +28,14 @@ over 35 seconds. After a Stop request while active, the reader exited with code
 0 and released its resources.
 
 H16 on 2026-11-30 verified an hour of acquisition and 722 consecutive samples
-on the SMC1500I. The installed medium widget showed successive real captures
-and the stopped/stale state. The reader released the USB connection at Stop,
-but returned code 1 with `guard_error`. The app reported the failure and quit.
-Clean Stop in the continuous build, qualification for daily use and independent
-installation of a distributable build remain open.
-[Full H16 result](COMPATIBILITY.md#smc1500i-continuous-app-and-widget).
+on the SMC1500I, but its reader returned code 1 with `guard_error` at Stop.
+Later that day, H17 preview.3 build 2 completed two clean Stops and normal app
+Quit on one UPS. This establishes bounded lifecycle evidence for that candidate.
+Build 2 used the app polling clock for managed energy. The preview.4 offline
+replay verified the corrected reader-based timing. Other-Mac, 24/7,
+reference-meter and distributable-installation qualification remain open.
+[H17 result](COMPATIBILITY.md#h17-managed-app-result-preview3-build-2) ·
+[H16 result](COMPATIBILITY.md#smc1500i-continuous-app-and-widget).
 
 On 2026-11-28, a signed synthetic twin app run showed 21 fixture samples during
 100 seconds, a completed Stop and `stopped` shared state. A separate second
