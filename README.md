@@ -19,7 +19,7 @@ Download the notarized, stapled Apple-silicon disk image: [UPS-Monitor-0.1.0-pre
 
 The app UI declares macOS 14+, while the bundled managed USB reader requires Apple silicon and macOS 27 or later. Intel execution is not qualified. The Apple power-source path reports only the values macOS supplies. Hardware evidence is bounded to one APC Smart-UPS C 1500 (SMC1500I) and the specific trials in the [compatibility record](docs/COMPATIBILITY.md); it is not broad compatibility or routine-use qualification. The app does not send electrical, power-off or shutdown commands. The optional NUT path sends protocol requests only to the server the user configures.
 
-**Public source release · `0.1.0-preview.5` (build 4):** [archive](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz) · [release notes and SHA-256](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.5). The public archive and checksum were verified through an unauthenticated download. The archive is for developers; it does not contain a built app or managed-reader runtime. Widget navigation and Apple basic-reading guidance are in the preview.5 source. The widget-to-Details route was verified in the local development build; preview.4 does not include that route. A normal click on an uncovered desktop widget has not been demonstrated. See the [English user manual](docs/USER_MANUAL.md) and [manuale italiano](docs/MANUALE_UTENTE.md).
+**Public source release · `0.1.0-preview.6`:** [archive](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/ups-monitor-macos-0.1.0-preview.6-source.tar.gz) · [SHA-256 file](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/ups-monitor-macos-0.1.0-preview.6-source.tar.gz.sha256) · [release notes](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.6). The archive is for developers; it does not contain a built app or managed-reader runtime. Preview.5 introduced widget-to-Details navigation, Apple basic-reading guidance and App status. Preview.6 distinguishes reader failure from clean Stop in the widget and advances the displayed sample age. The .6 failure-state regression was simulated, not tested on real hardware. Advanced metrics require Managed Start. See the [English user manual](docs/USER_MANUAL.md) and [manuale italiano](docs/MANUALE_UTENTE.md).
 
 ![Medium UPS widget with power, voltage and estimated energy, using synthetic data](docs/images/managed-energy-widget-synthetic.png)
 
@@ -80,8 +80,8 @@ See the [gallery](docs/SCREENSHOTS.md) for provenance and the earlier [rendering
 
 ## Quickstart
 
-For the public preview.4 app, use the [notarized arm64 DMG](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.4/UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg). For public preview.5 source, use the [source archive](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz)
-and its [SHA-256 file](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz.sha256),
+For the public preview.4 app, use the [notarized arm64 DMG](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.4/UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg). For public preview.6 source, use the [source archive](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/ups-monitor-macos-0.1.0-preview.6-source.tar.gz)
+and its [SHA-256 file](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/ups-monitor-macos-0.1.0-preview.6-source.tar.gz.sha256),
 or choose an earlier version from the [prereleases](https://github.com/pettipol/ups-monitor-macos/releases).
 Follow the [archive verification steps](docs/SOURCE_RELEASE.md). The attached
 archive contains source, not an installable app, managed-reader runtime or NUT
@@ -161,7 +161,7 @@ It emits sanitized JSON with opaque process-local source IDs. It does not open U
 
 ## Project Status
 
-The public app release is preview.4; preview.5 is the latest tagged source release. The preview.5 source is not an app binary; its widget improvements are available in the local development build. Hosted CI covers synthetic tests, release builds, plist checks and an ad-hoc signature check. The timed continuity simulation requires `UPS_CONTINUITY_SIM_ROOT` to point to a private writable directory and runs separately from the default CI. See the [CI record](docs/CI.md) for earlier runs, toolchain and skipped checks.
+The public app release remains preview.4; preview.6 is the source release described above. The source archive is not an app binary. Hosted CI covers synthetic tests, release builds, plist checks and an ad-hoc signature check. The timed continuity simulation requires `UPS_CONTINUITY_SIM_ROOT` to point to a private writable directory and runs separately from the default CI. See the [CI record](docs/CI.md) for earlier runs, toolchain and skipped checks.
 
 The [H16 trial](docs/COMPATIBILITY.md#smc1500i-continuous-app-and-widget) covers the signed local development app and its desktop widget. Preview.4 is the downloadable signed and notarized app identified above; its compatibility scope remains limited to the evidence recorded in the compatibility matrix. See the [release checklist](docs/RELEASE_CHECKLIST.md).
 

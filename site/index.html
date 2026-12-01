@@ -39,11 +39,11 @@
             </p>
             <div class="actions">
               <a class="button" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.4/UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg">Download preview.4 app</a>
-              <a class="button secondary" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz">Download preview.5 source</a>
+              <a class="button secondary" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/ups-monitor-macos-0.1.0-preview.6-source.tar.gz">Download preview.6 source</a>
               <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.4">App release notes and SHA-256</a>
             </div>
             <p class="fine">
-              Preview.4 is the notarized app for Apple silicon. The preview.5 source adds widget-to-Details navigation and clearer Apple readings.
+              Preview.4 remains the notarized app for Apple silicon. Preview.6 is a source release; preview.5 introduced widget-to-Details navigation, Apple basic-reading guidance and App status. Preview.6 distinguishes reader failure from clean Stop and advances the displayed sample age.
             </p>
           </div>
           <figure>
@@ -119,8 +119,7 @@
               WidgetKit decides when the desktop redraws.
             </p>
             <p>
-              Preview.5 adds a route from both widget sizes to Details; preview.4 does not include this route. Opening the URL brought the existing window forward in the local development build. A normal click on an uncovered desktop widget has not been demonstrated. If macOS only reports the charge, the widget
-              explains where to start the Managed reader.
+              Preview.5 introduced a route from both widget sizes to Details; preview.4 does not include this route. In preview.6, the widget distinguishes reader failure from clean Stop and its displayed sample age advances. This regression was simulated; preview.6 has not been tested on real hardware. If macOS only reports charge, start Managed for advanced metrics.
             </p>
             <div class="sizes">
               <div>
@@ -158,16 +157,17 @@
           <h2>Status and compatibility</h2>
           <div class="status">
             <p>
-              <strong>0.1.0-preview.5 build 4</strong> adds the widget-to-Details route, Apple basic-reading
-              guidance and the <strong>App status</strong> row. It adds no new hardware compatibility claim. Energy
+              <strong>0.1.0-preview.6</strong> improves widget failure and age reporting. Preview.5 introduced
+              the widget-to-Details route, Apple basic-reading guidance and the <strong>App status</strong> row.
+              Advanced metrics require Managed Start. Preview.6 adds no new hardware compatibility claim. Energy
               remains an estimate from eligible active-power samples; agreement with a reference meter is
               unverified.
             </p>
             <p>
               One APC Smart-UPS C 1500 (SMC1500I) has been observed in bounded hardware trials,
               including an hour of continuous samples and a medium desktop widget. Clean Stop was seen
-              in two later preview.3 sessions. This is limited evidence for that device and those
-              builds, not broad compatibility or daily-use qualification.
+              in two H17 preview.3 sessions. The preview.6 failure-state regression was simulated, not
+              tested on hardware. This is limited evidence, not broad compatibility or daily-use qualification.
             </p>
           </div>
           <div class="actions">
@@ -183,8 +183,8 @@
           <details>
             <summary>Can I download an app?</summary>
             <p>
-              Preview.4 provides a notarized arm64 app DMG. Preview.5 is a public source release, not an app binary; its widget improvements are in the local development build. See the
-              <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.5"
+              Preview.4 provides a notarized arm64 app DMG. Preview.6 is a public source release, not an app binary. Preview.5 introduced the Details route and Apple guidance; preview.6 adds widget failure and advancing-age behavior. See the
+              <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.6"
                 >release page</a
               > and the manual for build and setup details.
             </p>
@@ -232,7 +232,7 @@
             <a class="button" href="https://github.com/pettipol/ups-monitor-macos">View the project</a
             ><a
               class="button secondary"
-              href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz.sha256"
+              href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/ups-monitor-macos-0.1.0-preview.6-source.tar.gz.sha256"
               >Source SHA-256</a
             ><a
               class="button secondary"

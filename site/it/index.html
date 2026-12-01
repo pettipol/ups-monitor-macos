@@ -39,11 +39,11 @@
             </p>
             <div class="actions">
               <a class="button" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.4/UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg">Scarica l’app preview.4</a>
-              <a class="button secondary" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz">Scarica i sorgenti preview.5</a>
+              <a class="button secondary" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/ups-monitor-macos-0.1.0-preview.6-source.tar.gz">Scarica i sorgenti preview.6</a>
               <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.4">Note e SHA-256 dell’app</a>
             </div>
             <p class="fine">
-              La preview.4 è l’app notarizzata per Apple silicon. I sorgenti della preview.5 aggiungono l’apertura dei Dettagli dal widget e rendono più chiare le letture di macOS.
+              La preview.4 resta l’app notarizzata per Apple silicon. La preview.6 è una release dei sorgenti; la preview.5 ha introdotto il collegamento ai Dettagli, le indicazioni sulle letture Apple di base e App status. La preview.6 distingue l’errore del lettore dallo Stop regolare e aggiorna l’età del campione.
             </p>
           </div>
           <figure>
@@ -119,11 +119,11 @@
               quando invecchiano; WidgetKit decide quando aggiornare la scrivania.
             </p>
             <p>
-              La preview.5 aggiunge il collegamento dai due formati del widget ai Dettagli; la preview.4
-              non lo include. Nella build locale di sviluppo è stato verificato che l’apertura dell’URL
-              porta in primo piano la finestra esistente. Non è stato dimostrato un normale clic su un
-              widget desktop non coperto. Se macOS riporta solo
-              la carica, il widget indica dove avviare il lettore Managed.
+              La preview.5 ha introdotto il collegamento dai due formati del widget ai Dettagli; la preview.4
+              non lo include. Nella preview.6 il widget distingue l’errore del lettore dallo Stop regolare e
+              aggiorna l’età del campione mostrata. La regressione è stata simulata: la preview.6 non è stata
+              provata su hardware reale. Se macOS riporta solo la carica, avvia Managed per ottenere le
+              metriche avanzate.
             </p>
             <div class="sizes">
               <div>
@@ -165,16 +165,18 @@
           <h2>Stato e compatibilità</h2>
           <div class="status">
             <p>
-              <strong>0.1.0-preview.5 build 4</strong> aggiunge il collegamento del widget ai Dettagli,
-              le indicazioni sui dati Apple di base e la riga <strong>App status</strong>. Non aggiunge
+              La <strong>0.1.0-preview.6</strong> migliora la segnalazione degli errori e dell’età nel widget.
+              La preview.5 ha introdotto il collegamento ai Dettagli, le indicazioni sulle letture Apple di base
+              e la riga <strong>App status</strong>. Le metriche avanzate richiedono l’avvio di Managed. La preview.6 non aggiunge
               nuove dichiarazioni di compatibilità hardware. L’energia resta una stima dai campioni di
               potenza attiva idonei; l’accordo con un misuratore di riferimento non è verificato.
             </p>
             <p>
               Un APC Smart-UPS C 1500 (SMC1500I) è stato osservato in prove hardware circoscritte, con
               un’ora di campioni continui e un widget medio sulla scrivania. Due successive sessioni
-              preview.3 hanno mostrato uno Stop regolare. Le prove riguardano quel dispositivo e quelle
-              build: non dimostrano compatibilità generale o idoneità all’uso quotidiano.
+              Due sessioni H17 con preview.3 su hardware reale hanno mostrato uno Stop regolare. La
+              regressione preview.6 dello stato di errore è stata simulata, non provata su hardware. Le prove
+              non dimostrano compatibilità generale o idoneità all’uso quotidiano.
             </p>
           </div>
           <div class="actions">
@@ -190,8 +192,8 @@
           <details>
             <summary>Posso scaricare un’app?</summary>
             <p>
-              La preview.4 offre una DMG notarizzata arm64. La preview.5 è una release pubblica dei sorgenti, non un’app compilata; i miglioramenti del widget sono nella build locale di sviluppo. Consulta la
-              <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.5"
+              La preview.4 offre una DMG notarizzata arm64. La preview.6 è una release pubblica dei sorgenti, non un’app compilata. La preview.5 ha introdotto i Dettagli e le indicazioni Apple; la preview.6 aggiunge la gestione dell’errore nel widget e l’aggiornamento dell’età. Consulta la
+              <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.6"
                 >pagina della versione</a
               > e il manuale per i dettagli su compilazione e configurazione.
             </p>
@@ -239,7 +241,7 @@
             <a class="button" href="https://github.com/pettipol/ups-monitor-macos">Vai al progetto</a
             ><a
               class="button secondary"
-              href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz.sha256"
+              href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/ups-monitor-macos-0.1.0-preview.6-source.tar.gz.sha256"
               >SHA-256 dei sorgenti</a
             ><a
               class="button secondary"
