@@ -1,6 +1,10 @@
-# UPS Monitor Mac preview.5 — User Manual
+# UPS Monitor Mac preview.6 — User Manual
 
-This manual describes public preview.5 source, build 4. The [release page](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.5) provides the [source archive](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz) and [SHA-256 file](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz.sha256). The archive and checksum were verified through an unauthenticated download. The archive contains source, not a built app or managed-reader runtime. The public app download is preview.4: [notarized arm64 DMG](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.4/UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg), SHA-256 `7653b139eda51c45d7203ba879fff6fb364ea8f73ce6f1583326bcfcb99a679a`. Preview.5 widget improvements are available in the local development build, which is not a public binary. See [tested hardware](COMPATIBILITY.md) and [privacy](PRIVACY_AUDIT.md).
+This manual covers preview.6, build 5. The public arm64 app in preview.4 is signed and notarized. [Download preview.4](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.4/UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg) · [Release history, source archives and checksums](https://github.com/pettipol/ups-monitor-macos/releases).
+
+## Changes in preview.6
+
+The widget shows the outcome of a managed capture and the age of the last measurement. After a reader error, open Details to check the session message and the time of the retained sample. A new session starts a new energy estimate. See the [hardware trials](COMPATIBILITY.md) and [privacy information](PRIVACY_AUDIT.md).
 
 ## What's new in preview.5 build 4
 
@@ -81,6 +85,11 @@ running, nor does the saved line state certify the UPS's current state. **Read
 failed** is a distinct app acquisition error. Without a saved snapshot, the
 widget may show **Monitoring stopped**, **Read failed**, **No UPS detected**, or
 **Widget data unavailable**.
+
+In preview.4 and preview.5, a managed reader error can leave **Stopped** on the
+widget even when the app shows **Read failed**. Open the app to check how the
+session ended. Any retained measurements belong to the capture time shown.
+Preview.6 carries the terminal reader result through to the shared widget data.
 
 ## Energy and history
 

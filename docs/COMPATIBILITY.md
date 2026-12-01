@@ -58,6 +58,11 @@ error from a successful Stop. This one-hour H16 trial left clean Stop open.
 H17 below records a later clean Stop on preview.3 build 2; it does not change
 H16's outcome.
 
+Inspection of the preview.4 and preview.5 frontend sources confirmed that both
+could write **Stopped** to widget storage for a failed managed capture. Open
+the app to inspect the outcome on those builds. Preview.6 changes how the app
+publishes that outcome. H16 and H17 used earlier builds.
+
 ## H17 managed app result, preview.3 build 2
 
 On 2026-11-30, the app was already open normally with Managed selected. Two
