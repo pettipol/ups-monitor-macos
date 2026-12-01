@@ -239,6 +239,35 @@ private actor ReloadAcquisitions {
     func append(_ value: WidgetAcquisition?) { if let value { values.append(value) } }
 }
 
+@Test func managedTerminalErrorAndFirstRecoveredSampleRequestImmediateReloads() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("ups-widget-terminal-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = try WidgetSnapshotStore(directoryURL: directory, mode: .readWrite)
+    let date = Date(timeIntervalSince1970: 8_000)
+    let observations = ReloadAcquisitions()
+    let publisher = WidgetSnapshotPublisher(store: store) {
+        let saved = try? await store.read(now: date.addingTimeInterval(60))
+        await observations.append(saved?.acquisition)
+    }
+    let source = MonitorSource(provider: .nut, id: "synthetic", sessionID: "test", identityStability: .configured)
+    let sample = MonitorSnapshot(source: source, capturedAt: date, status: MonitorStatus(quality: .unavailable), metrics: [])
+    func payload(_ state: WidgetAcquisition) -> WidgetSnapshot {
+        WidgetSnapshot(publishedAt: date, acquisition: state, maximumAge: 60, snapshot: sample)
+    }
+    let active = payload(.active)
+    let failed = payload(.readFailed)
+    #expect(await publisher.publish(active, now: date, uptime: 100, sequence: 1) == .shared)
+    #expect(await publisher.publish(failed, now: date, uptime: 101, sequence: 2) == .shared)
+    #expect(await observations.values == [.active])
+    #expect(await publisher.publish(failed, now: date, uptime: 102, sequence: 3, terminalReadFailure: true) == .shared)
+    #expect(await observations.values == [.active, .readFailed])
+    #expect(await publisher.publish(failed, now: date, uptime: 103, sequence: 4, terminalReadFailure: true) == .unchanged)
+    #expect(await publisher.publish(active, now: date, uptime: 104, sequence: 5, terminalReadFailure: true) == .rejected)
+    #expect(await publisher.publish(active, now: date, uptime: 104, sequence: 2) == .rejected)
+    #expect(await publisher.publish(active, now: date, uptime: 104, sequence: 5) == .shared)
+    #expect(await observations.values == [.active, .readFailed, .active])
+}
+
 private actor ReloadCount {
     var value = 0
     func increment() { value += 1 }

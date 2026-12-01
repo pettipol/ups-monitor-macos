@@ -126,6 +126,13 @@ final class MonitorAppModel {
         isWidgetFixture ? "Synthetic frozen operational candidate · Unqualified"
             : "Operational session · unqualified · macOS 27+ arm64"
     }
+    private var managedOperationalReadFailure: Bool {
+        isManagedOperationalMode
+            && (managedOperationalStartFailed || [.failed, .unresolved].contains(managedSyntheticSession.state))
+    }
+    private var terminalWidgetAcquisition: WidgetAcquisition {
+        managedOperationalReadFailure ? .readFailed : .stopped
+    }
     var managedSession: ManagedSyntheticSessionController { managedSyntheticSession }
     var managedSessionMessage: String {
         if isManagedOperationalMode && !managedSession.attempted { return "Operational · unqualified · macOS 27+ arm64 · idle" }
@@ -202,6 +209,7 @@ final class MonitorAppModel {
     @ObservationIgnored private let observesWorkspace: Bool
     @ObservationIgnored private var stateTask: Task<Void, Never>?
     @ObservationIgnored private var managedStopTask: Task<Bool, Never>?
+    @ObservationIgnored private var managedOperationalStartFailed = false
     private var quitting = false
     @ObservationIgnored private var wakeObserver: NSObjectProtocol?
     @ObservationIgnored private var sleepObserver: NSObjectProtocol?
@@ -351,6 +359,8 @@ final class MonitorAppModel {
             guard !stopped else { return }
             readState = .failed
             operationMessage = "Monitoring unavailable"
+            widgetAcquisition = .readFailed
+            await updateWidget(acquisition: .readFailed)
         }
     }
 
@@ -389,7 +399,7 @@ final class MonitorAppModel {
         configureWidgetSharing()
         readState = .stopped
         operationMessage = managedOperationalAvailabilityMessage ?? "Operational candidate ready; press Start to launch the managed reader"
-        await updateWidget(acquisition: .stopped)
+        await updateWidget(acquisition: terminalWidgetAcquisition)
     }
 
     func startManagedSyntheticSession() async { await startManagedSession() }
@@ -403,10 +413,12 @@ final class MonitorAppModel {
                 return
             }
             managedSyntheticSession = managedSessionControllerFactory()
+            managedOperationalStartFailed = false
             backendGeneration &+= 1
             stateTask?.cancel(); stateTask = nil
         }
         guard !managedSyntheticSession.attempted else { return }
+        managedOperationalStartFailed = false
         backendTransition = true
         defer { backendTransition = false }
         readState = .loading
@@ -436,7 +448,7 @@ final class MonitorAppModel {
             let deadline = startupClock() + (isManagedOperationalMode ? 40 : 10)
             while startupClock() < deadline {
                 guard !stopped else { return }
-                guard managedSyntheticSession.state == .starting else { projectManagedStartupEnd(); return }
+                guard managedSyntheticSession.state == .starting else { await projectManagedStartupEnd(); return }
                 let candidateRead: MonitorCoordinator.ReadWithPresentation?
                 if isManagedOperationalMode {
                     candidateRead = try? await operationalSessionReadFactory(directory)
@@ -445,7 +457,7 @@ final class MonitorAppModel {
                 }
                 if let baseRead = candidateRead {
                     guard !stopped else { return }
-                    guard managedSyntheticSession.state == .starting else { projectManagedStartupEnd(); return }
+                    guard managedSyntheticSession.state == .starting else { await projectManagedStartupEnd(); return }
                     let label = isManagedOperationalMode ? managedOperationalDisplayLabel
                         : isManagedNativeMode ? "Smart-UPS C 1500 · Native 120 s · Unqualified" : "Simulated UPS · Unqualified"
                     let read: MonitorCoordinator.ReadWithPresentation = {
@@ -456,7 +468,7 @@ final class MonitorAppModel {
                     }
                     try await replaceBackend(.supervisedSession, readWithPresentation: read)
                     guard managedSyntheticSession.state == .starting else {
-                        await coordinator?.stopAndWait(); projectManagedStartupEnd(); return
+                        await coordinator?.stopAndWait(); await projectManagedStartupEnd(); return
                     }
                     managedSyntheticSession.markFeedReady()
                     operationMessage = acceptsManagedOperationalEnergy
@@ -469,18 +481,33 @@ final class MonitorAppModel {
             operationMessage = "\(managedSessionKind) feed unavailable; stopping the owned session"
             _ = await stopManagedSession()
             readState = .failed
+            if isManagedOperationalMode {
+                managedOperationalStartFailed = true
+                widgetAcquisition = .readFailed
+                await updateWidget(acquisition: .readFailed)
+            }
         } catch {
             readState = .failed
             operationMessage = managedSyntheticSession.cleanupResolved
                 ? "\(managedSessionKind) session unavailable; no provider fallback was attempted"
                 : "\(managedSessionKind) ownership unresolved; automatic restart is disabled"
+            if isManagedOperationalMode {
+                managedOperationalStartFailed = true
+                widgetAcquisition = .readFailed
+                await updateWidget(acquisition: .readFailed)
+            }
         }
     }
 
-    private func projectManagedStartupEnd() {
+    private func projectManagedStartupEnd() async {
         acquisitionSucceeded = false
         readState = [.failed, .unresolved].contains(managedSyntheticSession.state) ? .failed : .stopped
         operationMessage = managedSessionMessage
+        if managedOperationalReadFailure {
+            managedOperationalStartFailed = true
+            widgetAcquisition = .readFailed
+            await updateWidget(acquisition: .readFailed)
+        }
     }
 
     @discardableResult
@@ -515,14 +542,14 @@ final class MonitorAppModel {
         stateTask?.cancel(); stateTask = nil
         acquisitionSucceeded = false
         let resolved = stopResolved && controller.cleanupResolved
-        let operationalCaptureFailed = isManagedOperationalMode && controller.state == .failed
+        let operationalCaptureFailed = managedOperationalReadFailure
         readState = resolved && !operationalCaptureFailed ? .stopped : .failed
         operationMessage = !resolved ? "Ownership unresolved; session retained and Quit cancelled. No automatic restart."
             : !didLaunch ? "\(managedSessionKind) session not started; existing session records are retained"
             : operationalCaptureFailed ? "Operational capture failed; ownership cleanup resolved; hardware remains unqualified"
             : resolved ? "\(managedSessionKind) session stopped; hardware remains unqualified"
             : "Session stopped; hardware remains unqualified"
-        await updateWidget(acquisition: .stopped)
+        await updateWidget(acquisition: terminalWidgetAcquisition)
         return resolved
     }
 
@@ -652,7 +679,7 @@ final class MonitorAppModel {
         stateTask?.cancel()
         stateTask = nil
         acquisitionSucceeded = false
-        let operationalCaptureFailed = isManagedOperationalMode && managedSyntheticSession.state == .failed
+        let operationalCaptureFailed = managedOperationalReadFailure
         readState = operationalCaptureFailed ? .failed : .stopped
         recordsHistory = false
         historyQueryGeneration += 1
@@ -669,7 +696,7 @@ final class MonitorAppModel {
         await alerts.stop()
         await alertObservationTask?.value
         alertObservationTask = nil
-        await updateWidget(acquisition: .stopped, allowStopped: true)
+        await updateWidget(acquisition: terminalWidgetAcquisition, allowStopped: true)
         if let historyStore { try? await historyStore.close() }
         historyStore = nil
     }
@@ -993,6 +1020,7 @@ final class MonitorAppModel {
     }
 
     private func updateWidget(acquisition: WidgetAcquisition, allowStopped: Bool = false) async {
+        widgetAcquisition = acquisition
         guard (!isSyntheticMode || isWidgetFixture || (isSyntheticSessionMode && widgetPublisher != nil)),
               (!stopped || allowStopped), let widgetPublisher else { return }
         let date = clock()
@@ -1013,7 +1041,9 @@ final class MonitorAppModel {
                                    estimatedEnergyWh: upsEnergy?.energyWh,
                                    energyCoverageSeconds: upsEnergy?.coveredDurationSeconds)
         let result = await widgetPublisher.publish(value, now: date,
-                                                   uptime: ProcessInfo.processInfo.systemUptime, sequence: widgetSequence)
+                                                   uptime: ProcessInfo.processInfo.systemUptime, sequence: widgetSequence,
+                                                   terminalReadFailure: acquisition == .readFailed
+                                                       && managedOperationalReadFailure)
         guard !stopped || allowStopped else { return }
         switch result {
         case .shared, .unchanged: widgetMessage = nil
@@ -1113,6 +1143,7 @@ final class MonitorAppModel {
                     return
                 }
                 sessionLaunchMode = .none
+                managedOperationalStartFailed = false
                 allowsManagedAppleReturn = false
             }
             await reader.resetIdentity()
@@ -1262,7 +1293,7 @@ final class MonitorAppModel {
                     self.readState = self.managedSyntheticSession.state == .unresolved
                         || (self.isManagedOperationalMode && self.managedSyntheticSession.state == .failed) ? .failed : .stopped
                     self.operationMessage = self.managedSessionMessage
-                    await self.updateWidget(acquisition: .stopped)
+                    await self.updateWidget(acquisition: self.terminalWidgetAcquisition)
                     self.managedTerminalTransition = false
                     return
                 }

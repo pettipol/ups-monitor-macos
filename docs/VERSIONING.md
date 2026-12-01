@@ -1,15 +1,16 @@
 # Versioning
 
 `VERSION` is the canonical SemVer identifier for the source tree. The current
-`0.1.0-preview.5` identifies the widget navigation and Apple presentation
-changes. The preview.4 distribution candidate has its own signature, ticket
-and checksum. Each downloadable build and its source archives are listed on
+`0.1.0-preview.6` adds terminal failure reporting in the widget and a dynamic
+capture age to the widget navigation and Apple presentation changes from preview.5.
+The published preview.4 DMG has its own signature, ticket and checksum.
+Each downloadable build and its source archives are listed on
 the [release page](https://github.com/pettipol/ups-monitor-macos/releases).
 
 Apple requires `CFBundleShortVersionString` to contain three numeric
 components ([bundle version documentation](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundleshortversionstring)),
 so the app and widget keep `0.1.0` there. Their numeric build version is
-`4` for preview.5 and `3` for preview.4. Both bundles also carry `UPSMonitorSemVer`, which preserves the complete
+`5` for preview.6, `4` for preview.5 and `3` for preview.4. Both bundles also carry `UPSMonitorSemVer`, which preserves the complete
 source version for tooling and future presentation. Run
 `bash scripts/check-version.sh` to verify the SemVer, changelog heading, and
 both bundles' version metadata agree. The main validation sequence runs this

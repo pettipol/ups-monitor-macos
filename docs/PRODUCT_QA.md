@@ -249,3 +249,11 @@ The [synthetic navigation check](../scripts/widget-navigation/README.md) exercis
 The [continuity test](../Tests/UPSAppHostTests/OvernightEnergyContinuityTests.swift) supplies 5,761 synthetic observations at five-second intervals from 22:00 to 06:00 UTC. Input and UPS power are available for two hours before midnight and four hours after 02:00. Both channels record one interruption and six hours of coverage. The expected totals are 10,000 Wh for input and 4,200 Wh for UPS power. The test reads the UPS total and covered time back from the widget snapshot store and checks that a new session starts with zero covered time and no energy estimate.
 
 Run `swift test --filter OvernightEnergyContinuityTests` to reproduce the accelerated calculation. Eight hours of physical acquisition, actual WidgetKit refresh timing and Mac sleep/wake behavior require separate observations.
+
+## Managed capture outcomes in preview.6
+
+The app and widget share the result of the managed session. Nine frozen operational app tests passed with simulated process receipts and readings. The suite exercised a spontaneous reader failure while collecting, failure during Stop, failure before launch, Quit, source reselection, restart and return to a healthy Apple session. Stored readings remained available at their original capture time after a terminal error. A transient polling error followed by clean shutdown produced **Stopped**.
+
+Eleven widget bridge tests passed. A terminal failure requested a timeline reload after the shared store contained **Read failed**, including when the preceding transient failure had the same payload. A duplicate terminal event did not request another refresh. The next valid active reading requested a refresh immediately. WidgetKit schedules the actual desktop redraw.
+
+Run `swift test --filter ManagedFrozenOperationalAppTests` and `swift test --filter UPSWidgetBridgeTests` for these checks. The [compatibility record](COMPATIBILITY.md) identifies the builds used in the physical SMC1500I trials.

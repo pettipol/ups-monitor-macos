@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.0-preview.6] - Source preview
+
+- The desktop widget uses the capture timestamp to update the age of its last reading while it is visible.
+- After a failed managed USB capture, the app and widget retain **Read failed** through Stop and Quit. A clean Stop retains **Stopped**. The next session starts with its own energy coverage.
+
 ## [0.1.0-preview.5] - Source preview
 
 - Clicking the small or medium widget opens the app’s details window. Opening details leaves the selected reader and its acquisition state intact.

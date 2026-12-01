@@ -1,6 +1,10 @@
-# UPS Monitor Mac preview.5 — Manuale utente
+# UPS Monitor Mac preview.6 — Manuale utente
 
-Questo manuale descrive i sorgenti pubblici della preview.5, build 4. La [pagina della release](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.5) offre l’[archivio dei sorgenti](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz) e il [file SHA-256](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz.sha256). L’archivio e il checksum sono stati verificati con un download anonimo. L’archivio contiene sorgenti, non un’app compilata né il runtime del lettore gestito. L’app pubblica da scaricare è la preview.4: [DMG notarizzata arm64](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.4/UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg), SHA-256 `7653b139eda51c45d7203ba879fff6fb364ea8f73ce6f1583326bcfcb99a679a`. I miglioramenti del widget della preview.5 sono disponibili nella build locale di sviluppo, che non è un binario pubblico. Vedi [hardware collaudato](COMPATIBILITY.md) e [privacy](PRIVACY_AUDIT.md).
+Questo manuale descrive la preview.6, build 5. L’app pubblica arm64 della preview.4 è firmata e notarizzata. [Scarica la preview.4](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.4/UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg) · [Versioni, sorgenti e checksum](https://github.com/pettipol/ups-monitor-macos/releases).
+
+## Novità della preview.6
+
+Il widget mostra l’esito della lettura gestita e il tempo trascorso dall’ultima misura. Dopo un errore puoi aprire i Dettagli per controllare il messaggio della sessione e l’orario del campione conservato. Una nuova sessione inizia una nuova stima di energia. Consulta i [collaudi hardware](COMPATIBILITY.md) e le [informazioni sulla privacy](PRIVACY_AUDIT.md).
 
 ## Novità della preview.5, build 4
 
@@ -90,6 +94,11 @@ che il monitoraggio sia ancora attivo e lo stato salvato non certifica quello
 attuale dell’UPS. **Read failed** indica un errore distinto di acquisizione
 nell’app. Senza snapshot il widget può mostrare **Monitoring stopped**,
 **Read failed**, **No UPS detected** oppure **Widget data unavailable**.
+
+Nelle preview.4 e .5, dopo un errore del lettore gestito, il widget può mostrare
+**Stopped** anche se l’app indica **Read failed**. Apri l’app per verificare
+come si è conclusa la sessione. Le misure conservate si riferiscono all’orario
+indicato nel widget. La preview.6 comunica al widget anche l’esito finale del lettore.
 
 ## Energia e storico
 
