@@ -257,3 +257,11 @@ The app and widget share the result of the managed session. Nine frozen operatio
 Eleven widget bridge tests passed. A terminal failure requested a timeline reload after the shared store contained **Read failed**, including when the preceding transient failure had the same payload. A duplicate terminal event did not request another refresh. The next valid active reading requested a refresh immediately. WidgetKit schedules the actual desktop redraw.
 
 Run `swift test --filter ManagedFrozenOperationalAppTests` and `swift test --filter UPSWidgetBridgeTests` for these checks. The [compatibility record](COMPATIBILITY.md) identifies the builds used in the physical SMC1500I trials.
+
+## Mains transfers and wake recovery
+
+[OperationalPowerTransferTests](../Tests/UPSAppHostTests/OperationalPowerTransferTests.swift) sends three synthetic operational samples through the reader, app model and widget snapshot store. The samples cover mains, battery and restored mains. The checks include an unavailable input voltage on battery, restored input voltage and the time of the last reading after Stop.
+
+[WorkspaceSleepWakeRecoveryTests](../Tests/UPSAppHostTests/WorkspaceSleepWakeRecoveryTests.swift) delivers workspace sleep and wake notifications inside the test process and advances the model's clock by one hour. It checks that an Apple source selected from two sources survives the interruption, that the previous reading becomes stale, and that fresh readings resume. In Managed mode it counts launches of the synthetic helper and checks the app and widget data after wake.
+
+On macOS, run `swift test --filter OperationalPowerTransferTests` and `swift test --filter WorkspaceSleepWakeRecoveryTests`. The tests use temporary storage and injected sources. Physical transfer timing, USB recovery after actual sleep and desktop WidgetKit refresh timing require observations on a Mac with a connected UPS.

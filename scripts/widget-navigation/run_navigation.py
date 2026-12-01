@@ -59,6 +59,18 @@ def json_output(result: subprocess.CompletedProcess[str]) -> dict:
         raise TestFailure(f"probe returned invalid JSON: {exc}") from exc
 
 
+def running_pids(binary: Path, bundle_id: str) -> list[int]:
+    state = json_output(probe(binary, "running", bundle_id))
+    pids = state.get("pids")
+    count = state.get("count")
+    if (not isinstance(pids, list) or not isinstance(count, int) or isinstance(count, bool)
+            or count != len(pids)
+            or any(not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0 for pid in pids)
+            or len(set(pids)) != len(pids)):
+        raise TestFailure("running probe returned an inconsistent or malformed process list")
+    return pids
+
+
 def validate_identity(binary: Path, app: Path, bundle_id: str) -> None:
     result = probe(binary, "validate", bundle_id, str(app), check=False)
     if result.returncode:
@@ -150,29 +162,67 @@ def unregister_url_handler(app: Path) -> None:
         command([str(LSREGISTER), "-u", str(app)], timeout=8, check=False)
 
 
+def unregister_and_verify(binary: Path, app: Path, bundle_id: str) -> None:
+    unregister_url_handler(app)
+    handler = json_output(probe(binary, "handler", bundle_id, str(app)))
+    if handler.get("registered") is not False:
+        raise TestFailure("Launch Services still reports a URL handler after fixture deregistration")
+
+
 def request_owned_quit(binary: Path, app: Path, bundle_id: str, pid: int, token: str,
-                       timeout: float) -> None:
-    running = json_output(probe(binary, "running", bundle_id))
-    pids = running.get("pids", [])
-    if pid not in pids:
-        return
+                       timeout: float) -> str:
+    pids = running_pids(binary, bundle_id)
     if pids != [pid]:
+        if not pids:
+            return "already-exited"
         raise TestFailure("cleanup refused: fixture bundle ID is no longer unique; no process was asked to quit")
-    probe(binary, "process", bundle_id, str(app), str(pid))
-    if not process_has_token(pid, token):
+    try:
+        probe(binary, "process", bundle_id, str(app), str(pid))
+        has_token = process_has_token(pid, token)
+    except TestFailure as exc:
+        if not running_pids(binary, bundle_id):
+            return "already-exited"
+        raise TestFailure("cleanup refused: live fixture identity could not be revalidated") from exc
+    if not has_token:
+        if not running_pids(binary, bundle_id):
+            return "already-exited"
         raise TestFailure("cleanup refused: fixture PID no longer carries this run's ownership token")
-    script = f'tell application id "{bundle_id}" to quit'
-    command(["/usr/bin/osascript", "-e", script], timeout=5)
+
+    request_error: str | None = None
+    try:
+        response = json_output(probe(binary, "terminate", bundle_id, str(app), str(pid)))
+        if response.get("status") == "TERMINATION_NOT_ACCEPTED":
+            request_error = "NSRunningApplication did not accept the normal termination request"
+        elif response.get("status") != "TERMINATION_REQUESTED":
+            request_error = "NSRunningApplication returned an unexpected termination response"
+    except TestFailure as exc:
+        request_error = str(exc)
+
     deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        state = json_output(probe(binary, "running", bundle_id))
-        if pid not in state.get("pids", []):
-            return
+    while True:
+        pids = running_pids(binary, bundle_id)
+        if not pids:
+            return "ambiguous-response-exit" if request_error else "requested-exit"
+        if pids != [pid]:
+            raise TestFailure("cleanup refused: fixture identity changed while waiting for termination")
+        try:
+            probe(binary, "process", bundle_id, str(app), str(pid))
+            has_token = process_has_token(pid, token)
+        except TestFailure as exc:
+            if not running_pids(binary, bundle_id):
+                return "ambiguous-response-exit"
+            raise TestFailure("cleanup refused: live fixture identity could not be revalidated") from exc
+        if not has_token:
+            if not running_pids(binary, bundle_id):
+                return "ambiguous-response-exit"
+            raise TestFailure("cleanup refused: fixture PID no longer carries this run's ownership token")
+        if time.monotonic() >= deadline:
+            detail = f" ({request_error})" if request_error else ""
+            raise TestFailure("owned fixture remained active after its normal termination request" + detail)
         time.sleep(0.15)
-    raise TestFailure("owned fixture did not quit normally; no forced termination was attempted")
 
 
-def run(app_arg: str, bundle_id: str, timeout: float) -> None:
+def run(app_arg: str, bundle_id: str, timeout: float) -> str:
     app = Path(app_arg).expanduser().absolute()
     if not re.fullmatch(r"[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*\.synthetic", bundle_id):
         raise SkipRun("bundle ID must end in .synthetic; real/release IDs are refused")
@@ -198,13 +248,13 @@ def run(app_arg: str, bundle_id: str, timeout: float) -> None:
         trust = json_output(probe(probe_binary, "trust"))
         ax_trusted = trust.get("axTrusted") is True
 
-        preexisting = json_output(probe(probe_binary, "running", bundle_id))
-        if preexisting.get("count") != 0:
+        if running_pids(probe_binary, bundle_id):
             raise SkipRun("a process with this fixture bundle ID is already running; it was left untouched")
 
         token = f"--widget-navigation-owner={uuid.uuid4()}"
         url = f"{bundle_id}://widget/details"
         owned_pid: int | None = None
+        quit_result = "not-requested"
         registered_by_run = False
         try:
             registered_by_run = ensure_url_handler(probe_binary, app, bundle_id)
@@ -212,8 +262,7 @@ def run(app_arg: str, bundle_id: str, timeout: float) -> None:
             deadline = time.monotonic() + timeout
             initial: dict | None = None
             while time.monotonic() < deadline:
-                running = json_output(probe(probe_binary, "running", bundle_id))
-                pids = running.get("pids", [])
+                pids = running_pids(probe_binary, bundle_id)
                 if len(pids) > 1:
                     raise TestFailure("fixture launch created multiple same-ID processes")
                 if len(pids) == 1:
@@ -284,13 +333,14 @@ def run(app_arg: str, bundle_id: str, timeout: float) -> None:
         finally:
             try:
                 if owned_pid is not None:
-                    request_owned_quit(probe_binary, app, bundle_id, owned_pid, token, timeout)
+                    quit_result = request_owned_quit(probe_binary, app, bundle_id, owned_pid, token, timeout)
             finally:
                 if registered_by_run:
-                    unregister_url_handler(app)
+                    unregister_and_verify(probe_binary, app, bundle_id)
 
         if not ax_trusted:
             raise SkipRun("cold/warm/negative URL checks passed via on-screen window IDs; AX close/reopen could not be verified")
+        return quit_result
 
 
 def main() -> int:
@@ -304,7 +354,7 @@ def main() -> int:
         print("SKIP: timeout must be between 2 and 30 seconds", file=sys.stderr)
         return 3
     try:
-        run(args.app, args.bundle_id, args.timeout_seconds)
+        quit_result = run(args.app, args.bundle_id, args.timeout_seconds)
     except SkipRun as exc:
         print(f"SKIP: {exc}", file=sys.stderr)
         return 3
@@ -314,7 +364,12 @@ def main() -> int:
     except (OSError, subprocess.SubprocessError) as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
-    print("PASS: widget navigation fixture checks completed; owned process quit normally")
+    if quit_result == "ambiguous-response-exit":
+        print("PASS: navigation checks completed; exact owned fixture process disappeared after an ambiguous normal-termination response")
+    elif quit_result == "already-exited":
+        print("PASS: navigation checks completed; exact owned fixture process had already exited")
+    else:
+        print("PASS: widget navigation fixture checks completed; owned process quit normally")
     return 0
 
 

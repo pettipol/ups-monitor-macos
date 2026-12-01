@@ -202,6 +202,14 @@ private func run() throws -> [String: Any] {
         return ["registered": handler != nil,
                 "matchesFixture": handler == identity.bundleURL]
     }
+    if operation == "terminate" {
+        guard args.count == 4, let pid = Int32(args[3]) else { throw ProbeFailure.invalidArguments }
+        let identity = try FixtureIdentity(bundleID: args[1], path: args[2])
+        // The runner checks uniqueness and its owner token; app() rechecks this PID and bundle path.
+        let application = try app(identity: identity, pid: pid)
+        return ["status": application.terminate() ? "TERMINATION_REQUESTED" : "TERMINATION_NOT_ACCEPTED",
+                "pid": pid]
+    }
     if operation == "send-url" {
         guard args.count == 5, let pid = Int32(args[3]) else { throw ProbeFailure.invalidArguments }
         let identity = try FixtureIdentity(bundleID: args[1], path: args[2])
