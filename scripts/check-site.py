@@ -13,9 +13,9 @@ PUBLIC_DOWNLOADS = {
     "releases/download/v0.1.0-preview.4/": {
         "UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg",
     },
-    "releases/download/v0.1.0-preview.5/": {
-        "ups-monitor-macos-0.1.0-preview.5-source.tar.gz",
-        "ups-monitor-macos-0.1.0-preview.5-source.tar.gz.sha256",
+    "releases/download/v0.1.0-preview.6/": {
+        "ups-monitor-macos-0.1.0-preview.6-source.tar.gz",
+        "ups-monitor-macos-0.1.0-preview.6-source.tar.gz.sha256",
     },
 }
 
@@ -67,11 +67,13 @@ def main():
                     if route.startswith(("releases/tag/", "releases/download/")):
                         tag = route.split("/")[2]
                         assert re.fullmatch(r"v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", tag), ref
-                    for prefix, names in PUBLIC_DOWNLOADS.items():
-                        if route.startswith(prefix):
-                            filename = route.removeprefix(prefix)
-                            assert filename in names, f"unexpected public release asset: {ref}"
-                            asset_counts[filename] += 1
+                    if route.startswith("releases/download/"):
+                        matches = [prefix for prefix in PUBLIC_DOWNLOADS if route.startswith(prefix)]
+                        assert len(matches) == 1, f"unknown public release download: {ref}"
+                        prefix = matches[0]
+                        filename = route.removeprefix(prefix)
+                        assert filename in PUBLIC_DOWNLOADS[prefix], f"unexpected public release asset: {ref}"
+                        asset_counts[filename] += 1
                 continue
             target = (path.parent / unquote(url.path)).resolve() if url.path else path
             assert target.is_relative_to(SITE), ref
