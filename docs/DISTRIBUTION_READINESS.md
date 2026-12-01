@@ -1,5 +1,11 @@
 # Distribution readiness
 
+## Public binary for preview.4
+
+The [preview.4 release](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.4) includes the notarized Apple silicon DMG, its checksum, the project sources and the corresponding source companion. The anonymous public download was 14,306,662 bytes with SHA-256 `7653b139eda51c45d7203ba879fff6fb364ea8f73ce6f1583326bcfcb99a679a`.
+
+An independent Mac installed this image through Finder with download quarantine present. Gatekeeper accepted both the image and the installed app. The exact installed executable opened one visible window exposing Backend and Refresh. macOS registered the WidgetKit extension and the app quit normally. Desktop widget rendering and the hardware trials are recorded separately in the [compatibility record](COMPATIBILITY.md). [Independent recipient run](https://github.com/pettipol/ups-monitor-macos/actions/runs/46540160098).
+
 ## Open-source distribution of the continuous monitor
 
 The source preview is available on GitHub. For a downloadable Mac application,

@@ -38,22 +38,12 @@
               missing values.
             </p>
             <div class="actions">
-              <a
-                class="button"
-                href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz"
-                >Download preview.5 source</a
-              ><a
-                class="button secondary"
-                href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.5"
-                >Release notes and checksum</a
-              ><a
-                href="https://github.com/pettipol/ups-monitor-macos/blob/main/docs/USER_MANUAL.md"
-                >Read the manual</a
-              >
+              <a class="button" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.4/UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg">Download preview.4 app</a>
+              <a class="button secondary" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz">Download preview.5 source</a>
+              <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.4">App release notes and SHA-256</a>
             </div>
             <p class="fine">
-              Preview.5 build 4 is source-only. There is no public app or DMG; the source archive does
-              not include a built app or managed-reader runtime.
+              Preview.4 is the notarized app for Apple silicon. The preview.5 source adds widget-to-Details navigation and clearer Apple readings.
             </p>
           </div>
           <figure>
@@ -129,9 +119,7 @@
               WidgetKit decides when the desktop redraws.
             </p>
             <p>
-              Preview.5 build 4 routes both widget sizes to Details. Opening the widget URL in the
-              installed build brought the existing window forward; a normal click on an uncovered
-              desktop widget has not been demonstrated. If macOS only reports the charge, the widget
+              Preview.5 adds a route from both widget sizes to Details; preview.4 does not include this route. Opening the URL brought the existing window forward in the local development build. A normal click on an uncovered desktop widget has not been demonstrated. If macOS only reports the charge, the widget
               explains where to start the Managed reader.
             </p>
             <div class="sizes">
@@ -195,9 +183,7 @@
           <details>
             <summary>Can I download an app?</summary>
             <p>
-              Preview.5 publishes a source archive and checksum only. There is no public app or DMG to
-              install. The archive is developer source and does not include a built app or the
-              managed-reader runtime. See the
+              Preview.4 provides a notarized arm64 app DMG. Preview.5 is a public source release, not an app binary; its widget improvements are in the local development build. See the
               <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.5"
                 >release page</a
               > and the manual for build and setup details.
@@ -206,8 +192,7 @@
           <details>
             <summary>Which Mac and UPS do I need?</summary>
             <p>
-              The declared deployment target is macOS 14 or later. The advanced local managed reader
-              requires Apple Silicon and macOS 27 or later. The Apple power-source path exposes only
+              The UI declares macOS 14 or later; the bundled managed reader requires Apple silicon and macOS 27 or later. Intel execution is not qualified. The Apple power-source path exposes only
               what macOS reports. A configured NUT client is a separate path; synthetic NUT tests do not
               establish live-server or UPS compatibility. Check the
               <a href="https://github.com/pettipol/ups-monitor-macos/blob/main/docs/COMPATIBILITY.md"
@@ -219,9 +204,9 @@
           <details>
             <summary>Will it control or shut down my UPS?</summary>
             <p>
-              No. Monitoring is read-only. There are no shutdown, self-test, calibration, buzzer or
-              configuration commands. Optional session alerts are not shutdown protection. Keep your
-              existing power-management protection in place.
+              No. The app does not send electrical, power-off or shutdown commands. Its optional NUT
+              path sends protocol requests only to the server you configure. Session alerts are not
+              shutdown protection; keep existing power-management protection in place.
             </p>
           </details>
           <details>

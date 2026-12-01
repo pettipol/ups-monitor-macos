@@ -1,14 +1,13 @@
 # UPS Monitor Mac preview.5 — User Manual
 
-This manual describes the preview.5 source release, build 4. The [release page](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.5) provides the [source archive](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz) and its [SHA-256 file](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz.sha256). No installable app or DMG is publicly available. The archive is developer source; it does not contain a built app or the managed-reader runtime. See [tested hardware](COMPATIBILITY.md) and [privacy](PRIVACY_AUDIT.md).
+This manual describes public preview.5 source, build 4. The [release page](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.5) provides the [source archive](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz) and [SHA-256 file](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz.sha256). The archive and checksum were verified through an unauthenticated download. The archive contains source, not a built app or managed-reader runtime. The public app download is preview.4: [notarized arm64 DMG](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.4/UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg), SHA-256 `7653b139eda51c45d7203ba879fff6fb364ea8f73ce6f1583326bcfcb99a679a`. Preview.5 widget improvements are available in the local development build, which is not a public binary. See [tested hardware](COMPATIBILITY.md) and [privacy](PRIVACY_AUDIT.md).
 
 ## What's new in preview.5 build 4
 
 The Details window adds **App status**, which identifies the selected reader and
 read state while the app is in Apple mode. In Managed mode, the session has its
 own status and Start/Stop controls. The small and medium widgets include a link
-to Details; opening that URL in the installed build brought the existing window
-forward. A normal click on an uncovered desktop widget has not been demonstrated.
+to Details. Preview.4 does not include that route. Opening the URL brought the existing window forward in the local preview.5 development build. A normal click on an uncovered desktop widget has not been demonstrated.
 The widget also explains where to start advanced reading when Apple reports only
 basic values. These changes do not add hardware compatibility.
 
@@ -17,7 +16,7 @@ basic values. These changes do not add hardware compatibility.
 If you have a separately built and signed app/widget package, install it by
 opening its DMG in Finder, copying **UPS Monitor** into Applications, ejecting
 the image and opening the installed copy. Then add **UPS Monitor** from the
-desktop’s **Edit Widgets** gallery. Preview.5 currently has no public DMG.
+desktop’s **Edit Widgets** gallery. Preview.5 is a public source release, not an app download; the widget improvements are available in the local development build.
 
 ![Synthetic medium widget preview: estimated Wh and coverage](images/managed-energy-widget-synthetic.png)
 
@@ -134,7 +133,7 @@ issues with the macOS version, app build, view, and steps to reproduce.
 | **Widget data unavailable** | Open the app and allow its next publication; verify that this installed build includes its matching widget and sharing configuration. |
 | No compatible readings | Confirm the macOS source recognizes the UPS. The public source preview alone does not install a USB driver or qualify a device. |
 
-For safety, v1 is read-only: it has no shutdown, self-test, calibration,
+For safety, v1 does not send electrical, power-off or shutdown commands. Its optional NUT path sends protocol requests only to the configured server. It has no self-test, calibration,
 buzzer, or UPS configuration command. Do not install or activate a daemon or
 driver as a troubleshooting shortcut. Consult [project scope](../README.md) and
 [release checks](RELEASE_CHECKLIST.md).

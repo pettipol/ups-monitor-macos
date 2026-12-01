@@ -1,15 +1,16 @@
 # UPS Monitor Mac preview.5 — Manuale utente
 
-Questo manuale descrive la release sorgente preview.5, build 4. La [pagina della versione](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.5) offre l’[archivio dei sorgenti](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz) e il relativo [file SHA-256](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz.sha256). Non è disponibile pubblicamente un’app installabile né una DMG. L’archivio contiene sorgenti per sviluppatori, non un’app compilata o il runtime del lettore gestito. Vedi [hardware collaudato](COMPATIBILITY.md) e [privacy](PRIVACY_AUDIT.md).
+Questo manuale descrive i sorgenti pubblici della preview.5, build 4. La [pagina della release](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.5) offre l’[archivio dei sorgenti](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz) e il [file SHA-256](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.5/ups-monitor-macos-0.1.0-preview.5-source.tar.gz.sha256). L’archivio e il checksum sono stati verificati con un download anonimo. L’archivio contiene sorgenti, non un’app compilata né il runtime del lettore gestito. L’app pubblica da scaricare è la preview.4: [DMG notarizzata arm64](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.4/UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg), SHA-256 `7653b139eda51c45d7203ba879fff6fb364ea8f73ce6f1583326bcfcb99a679a`. I miglioramenti del widget della preview.5 sono disponibili nella build locale di sviluppo, che non è un binario pubblico. Vedi [hardware collaudato](COMPATIBILITY.md) e [privacy](PRIVACY_AUDIT.md).
 
 ## Novità della preview.5, build 4
 
 La finestra Dettagli aggiunge **App status**, che indica lettore selezionato e
 stato della lettura in modalità Apple. In modalità Managed, la sessione mostra
 i propri comandi Start/Stop e il proprio stato. I widget piccolo e medio
-contengono un collegamento ai dettagli: nell’app installata è stato verificato
-che l’apertura di quell’URL porta in primo piano la finestra esistente. Non è
-stato dimostrato un normale clic su un widget desktop non coperto da altre
+contengono un collegamento ai dettagli. La preview.4 non include questo percorso.
+Nella build locale preview.5 è stato verificato che l’apertura dell’URL porta in
+primo piano la finestra esistente. Non è stato dimostrato un normale clic su un
+widget desktop non coperto da altre
 finestre. Se Apple riporta solo dati di base, il widget spiega dove avviare la
 lettura avanzata. Queste modifiche non aggiungono compatibilità hardware.
 
@@ -18,8 +19,9 @@ lettura avanzata. Queste modifiche non aggiungono compatibilità hardware.
 Se hai un pacchetto app/widget compilato e firmato separatamente, per installarlo
 apri la DMG nel Finder, copia **UPS Monitor** in Applicazioni, espelli
 l’immagine e apri la copia installata. Poi aggiungi **UPS Monitor** da
-**Modifica widget** sulla scrivania. Al momento la preview.5 non offre una DMG
-pubblica.
+**Modifica widget** sulla scrivania. La preview.5 è una release pubblica dei
+sorgenti, non un’app da scaricare; i miglioramenti del widget sono disponibili
+nella build locale di sviluppo.
 
 ![Anteprima sintetica del widget medio: Wh stimate e copertura](images/managed-energy-widget-synthetic.png)
 
