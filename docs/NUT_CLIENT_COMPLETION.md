@@ -131,3 +131,53 @@ Python 3.14.8. No dependency update was performed. The evidence remains limited
 to the completion-hardened client and adapter against owned synthetic loopback
 fixtures; it does not qualify TLS transport, real-server authentication,
 production packaging, or compatibility with an attached UPS.
+
+## Rebuild the test client from the preview.6 source companion
+
+The [preview.6 release](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.6) includes `ups-monitor-macos-preview6-complete-source.tar.gz`, SHA-256 `23e6d8e5fd96a367d3adb7da09860867a0f2266204ed6ecc9872f6a3a9eef8c7`. Its complete NUT source tree is based on `73c4502191d025e35122463986a80c676e734b04`. The client patch and Swift tests are in the same archive.
+
+On Apple silicon, set `COMPANION_ARCHIVE` to the absolute path of the downloaded archive. Use Xcode and Python 3, with GNU Autoconf 2.73, Automake 1.19, GNU M4 1.4.21 and Libtool 2.6.2 available to the build. The [toolchain notes](NUT_FEASIBILITY.md) list the pinned sources. Set `M4` and `LIBTOOLIZE` to the GNU M4 and glibtoolize executables and `ACLOCAL_PATH` to the directory containing the Libtool macros. Put the Autoconf and Automake commands on `PATH`.
+
+```sh
+set -eu
+: "${COMPANION_ARCHIVE:?Set the path to the preview.6 complete source archive}"
+: "${M4:?Set the path to GNU M4}" "${LIBTOOLIZE:?Set the path to GNU libtoolize}"
+: "${ACLOCAL_PATH:?Set the Libtool aclocal macro directory}"
+export M4 LIBTOOLIZE ACLOCAL_PATH
+expected=23e6d8e5fd96a367d3adb7da09860867a0f2266204ed6ecc9872f6a3a9eef8c7
+actual=$(shasum -a 256 < "$COMPANION_ARCHIVE" | awk '{print $1}')
+[ "$actual" = "$expected" ] || { echo "Unexpected source archive digest" >&2; exit 1; }
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/upsc-preview6.XXXXXX")
+tar -xzf "$COMPANION_ARCHIVE" -C "$work"
+root="$work/ups-monitor-macos-preview6-source-only"
+app="$root/app-source"
+src="$root/complete-nut-source"
+kit="$work/client-bundle"
+(cd "$root" && shasum -a 256 -c SHA256SUMS > /dev/null)
+mkdir "$work/build" "$kit"
+
+export WITHOUT_NUT_AUGEAS=true
+PYTHON=$(python3 -c 'import sys; print(sys.executable)')
+export PYTHON
+(cd "$src" && patch -F 0 -p1 < "$app/backend/nut/nut-upsc-completion.patch" && ./autogen.sh)
+(cd "$work/build" && "$src/configure" --without-all --with-ssl=no --prefix="$work/prefix" && make -C clients upsc)
+
+cp "$work/build/clients/.libs/upsc" "$work/build/clients/.libs/libupsclient.7.dylib" "$kit/"
+lib='@executable_path/libupsclient.7.dylib'
+install_name_tool -id "$lib" "$kit/libupsclient.7.dylib"
+install_name_tool -change "$work/prefix/lib/libupsclient.7.dylib" "$lib" "$kit/upsc"
+for file in "$kit/libupsclient.7.dylib" "$kit/upsc"; do
+    codesign --force --sign - "$file"
+    codesign --verify --strict "$file"
+done
+
+python3 "$app/backend/nut/check_upsc_completion.py" --binary "$kit/upsc" --libraries "$kit"
+export UPS_TEST_UPSC="$kit/upsc"
+UPS_TEST_UPSC_SHA256=$(shasum -a 256 < "$UPS_TEST_UPSC" | awk '{print $1}')
+export UPS_TEST_UPSC_SHA256
+export UPS_TEST_PYTHON="$PYTHON"
+(cd "$app" && swift test --filter UPSCInteropTests)
+```
+
+The loopback validator should accept the complete list and reject all five incomplete or inconsistent responses. The Swift filter should run both interoperability tests with zero skips. These tests cover client parsing and mapping into the app's data model. Physical UPS behavior, TLS and connections to a production server require separate checks.
