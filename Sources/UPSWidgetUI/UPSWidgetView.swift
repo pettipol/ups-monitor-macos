@@ -95,8 +95,18 @@ public struct UPSWidgetView: View {
 
             if UPSWidgetPresentation.isAppleBasic(snapshot) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Apple basic readings")
-                        .font(.caption.weight(.semibold))
+                    if UPSWidgetPresentation.hasAppleBatteryVoltage(snapshot) {
+                        let title = UPSMonitorFormatters.metricName(.batteryVoltage)
+                        let voltage = UPSWidgetPresentation.metricValue(.batteryVoltage, in: snapshot)
+                        Text("\(title)  \(voltage)")
+                            .font(.caption.weight(.semibold))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    } else {
+                        Text("Apple basic readings")
+                            .font(.caption.weight(.semibold))
+                    }
                     Text("For advanced readings, open app:\nManaged → Start")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -270,9 +280,14 @@ enum UPSWidgetPresentation {
     // evidence of a degraded reading and must remain visible, including all six.
     static func visibleMediumMetricIDs(_ snapshot: MonitorSnapshot) -> [MonitorMetricID] {
         guard snapshot.source.provider == .apple else { return mediumMetricIDs }
-        return mediumMetricIDs.filter { id in
+        var fields = mediumMetricIDs.filter { id in
             snapshot.metrics.contains { $0.id == id && $0.quality != .unavailable }
         }
+        // With no advanced fields the basic view has its own battery row.
+        if !fields.isEmpty, fields.count < mediumMetricIDs.count, hasAppleBatteryVoltage(snapshot) {
+            fields.append(.batteryVoltage)
+        }
+        return fields
     }
 
     static func isAppleBasic(_ snapshot: MonitorSnapshot) -> Bool {
@@ -409,6 +424,14 @@ enum UPSWidgetPresentation {
             measurement = "\(number(value)) \(UPSMonitorFormatters.unitLabel(metric.unit))"
         }
         return "\(measurement) · \(UPSMonitorFormatters.provenanceLabel(metric.provenance))"
+    }
+
+    // The view validates the entire payload before selecting fields.
+    static func hasAppleBatteryVoltage(_ snapshot: MonitorSnapshot) -> Bool {
+        guard snapshot.source.provider == .apple,
+              let metric = snapshot.metrics.first(where: { $0.id == .batteryVoltage }),
+              metric.quality == .available, metric.unit == .volts, let value = metric.value else { return false }
+        return value.isFinite && value >= 0
     }
 
     static func symbol(payload: WidgetSnapshot?, date: Date) -> String {
