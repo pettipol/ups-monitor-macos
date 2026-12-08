@@ -1,6 +1,10 @@
 # UPS Monitor Mac preview.6 — User Manual
 
-This manual covers preview.6, build 5. The public arm64 app in preview.4 is signed and notarized. [Download preview.4](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.4/UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg) · [Release history, source archives and checksums](https://github.com/pettipol/ups-monitor-macos/releases).
+This manual covers preview.6, build 5. The previous public app was preview.4. [Release history, source archives and checksums](https://github.com/pettipol/ups-monitor-macos/releases).
+
+Download the notarized, stapled Apple-silicon image: [UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg). Verify its SHA-256 with the [checksum file published alongside the DMG](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg.sha256) and see the [preview.6 release page](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.6) for release notes.
+
+After opening the installed app, use the menu-bar icon → **Open details** and check **App status**. **Apple** identifies the native macOS power-source path. **Managed** is a separate reader and remains idle until you choose **Start operational session**; advanced readings require that explicit start. Preview.6 carries a terminal managed-reader failure through to the widget. Any retained sample belongs to its displayed capture time. This failure-state regression was simulated, not tested on real hardware.
 
 ## Changes in preview.6
 
@@ -34,6 +38,11 @@ Ordinary launch selects the **Apple** power-source reader and observes macOS
 power sources. Select a UPS from the menu-bar popover; use **Open details** to open
 the full window. Status and **Captured** time describe the selected source's
 latest observation. The popover includes **Quit UPS Monitor**.
+
+Closing the Details window leaves the menu-bar app running. To end monitoring
+and quit the app, open the menu-bar icon and choose **Quit UPS Monitor**. If a
+managed session is active, wait for its cleanup confirmation before starting
+another one.
 
 Apple's system interface reports only the metrics it provides for a device.
 Charge and battery voltage have been observed on an Apple UPS path; runtime,
@@ -107,6 +116,10 @@ Managed sessions keep the standard history browser and alerts disabled. In the
 ordinary app, history recording is opt-in via **Record history**; turning it off
 stops new recording but does not erase existing history. History and exports
 remain local and user initiated. See [privacy and storage](PRIVACY_AUDIT.md).
+To view the history graph, enable **Record history** while using the ordinary
+app, then select the clock button (**Browse stored history**) in Details. Choose
+a recorded session, time range and metric. The graph contains only samples that
+were recorded; an empty history means there is no stored session to plot.
 
 ## Compatibility, privacy, and accessibility
 
@@ -127,8 +140,10 @@ erasure from backups or filesystem snapshots.
 
 The app exposes labels for charge and widget metrics, and energy rows have a
 combined accessibility description. Full VoiceOver, enlarged-text behavior,
-and all interactive controls have not been comprehensively qualified; report
-issues with the macOS version, app build, view, and steps to reproduce.
+and all interactive controls have not been comprehensively qualified. Report
+issues in the [public issue tracker](https://github.com/pettipol/ups-monitor-macos/issues)
+with the macOS version, app build, view and steps to reproduce. Do not post
+serial numbers or complete system logs.
 
 ## Troubleshooting
 
