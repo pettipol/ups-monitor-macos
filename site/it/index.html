@@ -38,13 +38,13 @@
               mancanti.
             </p>
             <div class="actions">
-              <a class="button" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg">Scarica l’app preview.6</a>
-              <a class="button secondary" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg.sha256">SHA-256 dell’app</a>
-              <a class="button secondary" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/ups-monitor-macos-0.1.0-preview.6-source.tar.gz">Scarica i sorgenti preview.6</a>
-              <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.6">Note della preview.6</a>
+              <a class="button" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.7/UPS-Monitor-0.1.0-preview.7-macOS-arm64.dmg">Scarica l’app preview.7</a>
+              <a class="button secondary" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.7/UPS-Monitor-0.1.0-preview.7-macOS-arm64.dmg.sha256">SHA-256 dell’app</a>
+              <a class="button secondary" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.7/ups-monitor-macos-0.1.0-preview.7-source.tar.gz">Scarica i sorgenti preview.7</a>
+              <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.7">Note della preview.7</a>
             </div>
             <p class="fine">
-              Scarica l’app notarizzata preview.6 per Apple silicon. La preview.5 ha introdotto il collegamento ai Dettagli, le indicazioni sulle letture Apple di base e App status. La preview.6 distingue l’errore del lettore dallo Stop regolare e aggiorna l’età del campione. Archivio dei sorgenti e checksum sono disponibili separatamente.
+              Scarica l’app notarizzata preview.7 build 6 per Apple silicon. Il widget medio può mostrare la tensione Apple della batteria e, se attivi la registrazione, puoi salvare le letture Managed nello storico locale. L’interfaccia richiede macOS 14 o successivo; il lettore USB Managed incluso richiede Apple silicon e macOS 27 o successivo.
             </p>
           </div>
           <figure>
@@ -81,9 +81,9 @@
             <article class="card">
               <h3>Cronologia locale</h3>
               <p>
-                Nella preview.6 puoi registrare i dati delle sorgenti Apple e NUT esterna, consultarne
-                i grafici ed esportarli in JSON o CSV. Il lettore USB Managed mostra le letture correnti
-                e l’energia stimata della sessione. In questa versione i grafici non conservano le letture Managed.
+                Nella preview.7 puoi registrare nello storico locale i campioni Apple, NUT esterni e
+                Managed, se attivi esplicitamente la registrazione. Il JSON conserva il marcatore esplicito
+                degli intervalli mancanti; il CSV include valori, qualità e provenienza.
               </p>
             </article>
           </div>
@@ -167,11 +167,13 @@
           <h2>Stato e compatibilità</h2>
           <div class="status">
             <p>
-              La <strong>0.1.0-preview.6</strong> migliora la segnalazione degli errori e dell’età nel widget.
-              La preview.5 ha introdotto il collegamento ai Dettagli, le indicazioni sulle letture Apple di base
-              e la riga <strong>App status</strong>. Le metriche avanzate richiedono l’avvio di Managed. La preview.6 non aggiunge
-              nuove dichiarazioni di compatibilità hardware. L’energia resta una stima dai campioni di
-              potenza attiva idonei; l’accordo con un misuratore di riferimento non è verificato.
+              La <strong>0.1.0-preview.7</strong> è la build 6. Il widget medio può mostrare la tensione della
+              batteria quando la sorgente Apple la riporta; le letture Managed possono essere salvate nei
+              grafici locali quando l’utente attiva la registrazione. Le metriche avanzate richiedono l’avvio
+              di Managed. I grafici sono stati verificati con casi sintetici e replay offline di quattro
+              campioni SMC1500I acquisiti sulla preview.6, non con una nuova sessione USB. Questo non aggiunge
+              dichiarazioni di compatibilità hardware. L’energia resta una stima da campioni di potenza
+              attiva idonei; l’accordo con un misuratore di riferimento non è verificato.
             </p>
             <p>
               Un APC Smart-UPS C 1500 (SMC1500I) è stato osservato in prove hardware circoscritte, con
@@ -197,10 +199,15 @@
           <details>
             <summary>Posso scaricare un’app?</summary>
             <p>
-              Scarica la DMG notarizzata arm64 della preview.6; l’archivio dei sorgenti è un download separato per sviluppatori. La preview.5 ha introdotto i Dettagli e le indicazioni Apple; la preview.6 aggiunge la gestione dell’errore nel widget e l’aggiornamento dell’età. Consulta la
-              <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.6"
-                >pagina della versione</a
-              > e il manuale per i dettagli su compilazione e configurazione.
+              Scarica la DMG notarizzata arm64 dalla
+              <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.7">pagina preview.7</a>
+              e verifica il file con il collegamento <strong>SHA-256 dell’app</strong> sopra.
+              Aprila nel Finder, trascina <strong>UPS Monitor</strong> in Applicazioni, espelli
+              la DMG e apri la copia installata. Aggiungi il widget medio da
+              <strong>Modifica widget</strong> in macOS. Archivio sorgente e checksum sono
+              download separati per sviluppatori. Consulta il
+              <a href="https://github.com/pettipol/ups-monitor-macos/blob/main/docs/MANUALE_UTENTE.md">manuale</a>
+              per i dettagli.
             </p>
           </details>
           <details>
@@ -246,7 +253,7 @@
             <a class="button" href="https://github.com/pettipol/ups-monitor-macos">Vai al progetto</a
             ><a
               class="button secondary"
-              href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/ups-monitor-macos-0.1.0-preview.6-source.tar.gz.sha256"
+              href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.7/ups-monitor-macos-0.1.0-preview.7-source.tar.gz.sha256"
               >SHA-256 dei sorgenti</a
             ><a
               class="button secondary"

@@ -8,21 +8,21 @@
   <a href="https://github.com/pettipol/ups-monitor-macos/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/pettipol/ups-monitor-macos/actions/workflows/ci.yml/badge.svg?branch=main" alt="Synthetic validation CI on main"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license for original project code"></a>
   <a href="docs/COMPATIBILITY.md"><img src="https://img.shields.io/badge/macOS_target-14%2B-informational?logo=apple" alt="Declared macOS deployment target 14 and later"></a>
-  <a href="docs/VERSIONING.md"><img src="https://img.shields.io/badge/status-source_preview-orange.svg" alt="Source preview; no app release"></a>
+  <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.7"><img src="https://img.shields.io/badge/status-notarized_app_preview-orange.svg" alt="Notarized public app preview available"></a>
 </p>
 
 **A local-first, read-only UPS monitor for macOS.** It combines Apple power-source observations with an optional user-configured Network UPS Tools (NUT) client path, and presents available readings in a menu-bar app, details window, local history, and a WidgetKit extension.
 
-**Public app preview · `0.1.0-preview.6`**
+**Public app preview · `0.1.0-preview.7` · build 6**
 
-Download the notarized, stapled Apple-silicon disk image: [UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg). Verify its SHA-256 with the [checksum file published alongside the DMG](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg.sha256) and see the [preview.6 release page](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.6) for notes and assets. The previous public app was preview.4.
+Download the notarized, stapled Apple-silicon disk image: [UPS-Monitor-0.1.0-preview.7-macOS-arm64.dmg](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.7/UPS-Monitor-0.1.0-preview.7-macOS-arm64.dmg). Verify its SHA-256 with the [checksum file published alongside the DMG](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.7/UPS-Monitor-0.1.0-preview.7-macOS-arm64.dmg.sha256) and see the [preview.7 release page](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.7) for notes and assets. The previous public app was preview.6, build 5.
 
 After opening the installed app, use the menu-bar icon → **Open details** and check **App status**. **Apple** identifies the native macOS power-source path; **Managed** is a separate reader that remains idle until you choose **Start operational session**. Advanced readings require that explicit Managed start. Preview.6 carries a terminal managed-reader failure through to the widget; the retained sample still belongs to its displayed capture time. The failure-state regression was simulated and was not tested on real hardware.
 
 
 The app UI declares macOS 14+, while the bundled managed USB reader requires Apple silicon and macOS 27 or later. Intel execution is not qualified. The Apple power-source path reports only the values macOS supplies. Hardware evidence is bounded to one APC Smart-UPS C 1500 (SMC1500I) and the specific trials in the [compatibility record](docs/COMPATIBILITY.md); it is not broad compatibility or routine-use qualification. The app does not send electrical, power-off or shutdown commands. The optional NUT path sends protocol requests only to the server the user configures.
 
-**Public source release · `0.1.0-preview.6`:** [archive](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/ups-monitor-macos-0.1.0-preview.6-source.tar.gz) · [SHA-256 file](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/ups-monitor-macos-0.1.0-preview.6-source.tar.gz.sha256) · [release notes](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.6). The archive is for developers; it does not contain a built app or managed-reader runtime. Preview.5 introduced widget-to-Details navigation, Apple basic-reading guidance and App status. Preview.6 distinguishes reader failure from clean Stop in the widget and advances the displayed sample age. The .6 failure-state regression was simulated, not tested on real hardware. Advanced metrics require Managed Start. See the [English user manual](docs/USER_MANUAL.md) and [manuale italiano](docs/MANUALE_UTENTE.md).
+**Public source release · `0.1.0-preview.7`:** [archive](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.7/ups-monitor-macos-0.1.0-preview.7-source.tar.gz) · [SHA-256 file](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.7/ups-monitor-macos-0.1.0-preview.7-source.tar.gz.sha256) · [release notes](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.7). The archive is for developers; it does not contain a built app or managed-reader runtime. Preview.7 adds opt-in Managed measurements to local history graphs and shows Apple battery voltage in an available medium-widget cell. History was checked with synthetic cases and offline replay of four real SMC1500I samples previously acquired on preview.6, including SQLite close/reopen, graphs and JSON/CSV export. This replay is not a new preview.7 USB session. See the [English user manual](docs/USER_MANUAL.md) and [manuale italiano](docs/MANUALE_UTENTE.md).
 
 ![Medium UPS widget with power, voltage and estimated energy, using synthetic data](docs/images/managed-energy-widget-synthetic.png)
 
@@ -56,8 +56,8 @@ and [offline build inputs](docs/OFFLINE_DEVELOPER_KIT.md).
 | Managed USB collector | The preview.4 download bundles the read-only reader for the APC SMC1500I. | H16 exercised the continuous app and its desktop widget. H17 confirmed two Start/Stop cycles on preview.3 with the native reader used by preview.4. [Hardware results](docs/COMPATIBILITY.md#smc1500i-continuous-app-and-widget). |
 | Archived observations | Explicit folder import with a separately supplied executable pin, original timestamps and per-field provenance | Always archived and unqualified, never sent to live monitoring, widgets, history, energy or alerts. Unsigned receipt consistency is not hardware authenticity. See the [archive contract](docs/NUT_APP_CONTRACT.md#explicit-archive-detail); native archive-sheet interaction remains unqualified. |
 | Energy estimates | Integrates active-watt samples separately for input and UPS power, with covered time and gaps. | Preview.4 replay of two recorded sessions matched independent integration of the reader's watt observations. Accuracy against an external energy meter remains unmeasured. [Energy verification](docs/PRODUCT_QA.md). |
-| Local history | Explicitly opt-in SQLite recording, bounded browsing and JSON/CSV export | Recording defaults off. Synthetic tests do not establish long-term retention behavior on a user account. |
-| Widget | The medium layout shows charge, estimated runtime, load, W, VA and input/output voltage when available. | In H16 the production-mode medium desktop widget displayed real measurements and successive capture times. After ten seconds it marked the previous capture stale. Ordinary reload requests are at least five minutes apart for an unchanged state. First publication, first session sample and Stop can request an immediate reload. WidgetKit chooses when to redraw. See [visual examples](docs/SCREENSHOTS.md) and [widget signing and limits](docs/WIDGET_SIGNING.md). |
+| Local history | Explicitly opt-in SQLite recording, bounded browsing and JSON/CSV export | Preview.7 adds Managed samples to the same local graphs. JSON preserves the explicit gap marker; CSV retains values, quality and provenance. Verification covered synthetic cases and offline replay of four real SMC1500I samples acquired on preview.6, including SQLite close/reopen, graphs and exports. This does not constitute a new preview.7 USB session or establish long-term retention on a user account. |
+| Widget | The medium layout shows charge, estimated runtime, load, W, VA, battery voltage and input/output voltage when available. | In H16 the production-mode medium desktop widget displayed real measurements and successive capture times. After ten seconds it marked the previous capture stale. Ordinary reload requests are at least five minutes apart for an unchanged state. First publication, first session sample and Stop can request an immediate reload. WidgetKit chooses when to redraw. The preview.7 battery-voltage layout is synthetically rendered; see [visual examples](docs/SCREENSHOTS.md) and [widget signing and limits](docs/WIDGET_SIGNING.md). |
 | Alerts | Optional, default-off session alerts for selected monitoring conditions | macOS authorization and actual banner presentation remain unqualified. Alerts are not shutdown protection. |
 
 The native service observation excluded the Mac's internal battery from monitored sources. No USB interface was opened. Readings can be missing; missing is never represented as zero. Watts (`W`), volt-amperes (`VA`) and estimated watt-hours (`Wh`) are distinct quantities, with derived values, estimates and stale captures labelled. See the [compatibility matrix](docs/COMPATIBILITY.md) and [native observation](docs/NATIVE_BASELINE.md) for the evidence boundary.
@@ -75,7 +75,7 @@ The existing screenshots below show the macOS app running its explicit **Synthet
 
 The gallery also shows [an archived observation imported from a synthetic fixture](docs/SCREENSHOTS.md#archived-observation-import--synthetic-data), with its original times and unqualified-data labels.
 
-**Medium widget layout with simulated readings.** The renderer uses the project's widget view and a synthetic fixture. Desktop refresh during a real session still needs to be observed.
+**Medium widget layout with simulated readings.** The renderer uses the project's widget view and a synthetic fixture. Desktop refresh during a real hardware session has not been verified on preview.7.
 
 ![Medium widget layout with a synthetic-data banner, charge, runtime, load, power and voltages](docs/images/widget-medium-named-offscreen.png)
 
@@ -83,8 +83,8 @@ See the [gallery](docs/SCREENSHOTS.md) for provenance and the earlier [rendering
 
 ## Quickstart
 
-For the public preview.6 app, use the [notarized arm64 DMG](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg) and verify it with the [published DMG checksum](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg.sha256). For preview.6 source, use the [source archive](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/ups-monitor-macos-0.1.0-preview.6-source.tar.gz)
-and its [SHA-256 file](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/ups-monitor-macos-0.1.0-preview.6-source.tar.gz.sha256),
+For the public preview.7 app, use the [notarized arm64 DMG](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.7/UPS-Monitor-0.1.0-preview.7-macOS-arm64.dmg) and verify it with the [published DMG checksum](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.7/UPS-Monitor-0.1.0-preview.7-macOS-arm64.dmg.sha256). For preview.7 source, use the [source archive](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.7/ups-monitor-macos-0.1.0-preview.7-source.tar.gz)
+and its [SHA-256 file](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.7/ups-monitor-macos-0.1.0-preview.7-source.tar.gz.sha256),
 or choose an earlier version from the [prereleases](https://github.com/pettipol/ups-monitor-macos/releases).
 Follow the [archive verification steps](docs/SOURCE_RELEASE.md). The attached
 archive contains source, not an installable app, managed-reader runtime or NUT
@@ -164,9 +164,9 @@ It emits sanitized JSON with opaque process-local source IDs. It does not open U
 
 ## Project Status
 
-The public app release is preview.6; the previous public app was preview.4. Preview.6 is also the source release described above; its source archive is not an app binary. Hosted CI covers synthetic tests, release builds, plist checks and an ad-hoc signature check. The timed continuity simulation requires `UPS_CONTINUITY_SIM_ROOT` to point to a private writable directory and runs separately from the default CI. See the [CI record](docs/CI.md) for earlier runs, toolchain and skipped checks.
+The public app release is preview.7 build 6; preview.6 build 5 is the previous notarized app and the source of the documented short physical USB trial. Preview.7 adds Managed history graphs and Apple battery voltage in the medium widget. The new history path was checked with synthetic cases and offline replay of four real SMC1500I samples acquired on preview.6; this was not a new preview.7 USB session. The source archive is not an app binary. Hosted CI covers synthetic tests, release builds, plist checks and an ad-hoc signature check. The timed continuity simulation requires `UPS_CONTINUITY_SIM_ROOT` to point to a private writable directory and runs separately from the default CI. See the [CI record](docs/CI.md) for earlier runs, toolchain and skipped checks.
 
-The [H16 trial](docs/COMPATIBILITY.md#smc1500i-continuous-app-and-widget) covers the signed local development app and its desktop widget. Preview.4 is the downloadable signed and notarized app identified above; its compatibility scope remains limited to the evidence recorded in the compatibility matrix. See the [release checklist](docs/RELEASE_CHECKLIST.md).
+The [H16 trial](docs/COMPATIBILITY.md#smc1500i-continuous-app-and-widget) covers the signed local development app and its desktop widget. The preview.7 build 6 DMG is the current downloadable signed and notarized app; its compatibility scope remains limited to the evidence recorded in the compatibility matrix. The physical USB session documented there is on preview.6 build 5. See the [release checklist](docs/RELEASE_CHECKLIST.md).
 
 ## Documentation
 
@@ -188,7 +188,7 @@ Visit the [project website](https://pettipol.github.io/ups-monitor-macos/) or st
 
 ## License
 
-Original project code is MIT-licensed; third-party components retain their own terms. NUT-derived patches and their applicable license are documented separately in [third-party notices](THIRD_PARTY_NOTICES.md). This source preview does not distribute a NUT binary. See [LICENSE](LICENSE) and the notices before reuse or redistribution.
+Original project code is MIT-licensed; third-party components retain their own terms. The preview.7 source archive contains project sources only: it does not include a built app, Managed reader or bundled companion runtime. The notarized app DMG is a separate binary distribution; it includes the Managed USB reader and its companion runtime, including NUT-derived GPL components with their upstream notices. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md) before reuse or redistribution.
 
 The advanced backend remains experimental. See the [SMC1500I hardware trial](docs/COMPATIBILITY.md#smc1500i-continuous-app-and-widget)
 and the [earlier offline replay qualification](docs/CONTINUOUS_OFFLINE_QUALIFICATION.md).

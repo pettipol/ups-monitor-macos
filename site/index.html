@@ -38,13 +38,13 @@
               missing values.
             </p>
             <div class="actions">
-              <a class="button" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg">Download preview.6 app</a>
-              <a class="button secondary" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg.sha256">App SHA-256</a>
-              <a class="button secondary" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/ups-monitor-macos-0.1.0-preview.6-source.tar.gz">Download preview.6 source</a>
-              <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.6">Preview.6 release notes</a>
+              <a class="button" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.7/UPS-Monitor-0.1.0-preview.7-macOS-arm64.dmg">Download preview.7 app</a>
+              <a class="button secondary" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.7/UPS-Monitor-0.1.0-preview.7-macOS-arm64.dmg.sha256">App SHA-256</a>
+              <a class="button secondary" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.7/ups-monitor-macos-0.1.0-preview.7-source.tar.gz">Download preview.7 source</a>
+              <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.7">Preview.7 release notes</a>
             </div>
             <p class="fine">
-              Download the notarized preview.6 app for Apple silicon. Preview.5 introduced widget-to-Details navigation, Apple basic-reading guidance and App status. Preview.6 distinguishes reader failure from clean Stop and advances the displayed sample age. Source archive and checksum are available separately.
+              Download the notarized preview.7 build 6 app for Apple silicon. The medium widget can show Apple battery voltage, and Managed readings can be saved to local history when you opt in. The app UI targets macOS 14+; its bundled Managed USB reader requires Apple silicon and macOS 27 or later.
             </p>
           </div>
           <figure>
@@ -81,9 +81,9 @@
             <article class="card">
               <h3>Local history</h3>
               <p>
-                In preview.6, Apple and external NUT sources support local recording, graphs and JSON
-                or CSV export. The Managed USB reader shows current readings and estimated energy for
-                the session. Managed readings are not saved to these graphs in this version.
+                In preview.7, Apple, external NUT and explicitly recorded Managed samples can appear in
+                local graphs. Recording is off by default. JSON keeps an explicit gap marker; CSV
+                retains metric values, quality and provenance.
               </p>
             </article>
           </div>
@@ -159,11 +159,12 @@
           <h2>Status and compatibility</h2>
           <div class="status">
             <p>
-              <strong>0.1.0-preview.6</strong> improves widget failure and age reporting. Preview.5 introduced
-              the widget-to-Details route, Apple basic-reading guidance and the <strong>App status</strong> row.
-              Advanced metrics require Managed Start. Preview.6 adds no new hardware compatibility claim. Energy
-              remains an estimate from eligible active-power samples; agreement with a reference meter is
-              unverified.
+              <strong>0.1.0-preview.7</strong> is build 6. The medium widget can show Apple battery voltage
+              when reported, and Managed readings can be recorded for local history graphs when the user
+              opts in. Advanced metrics still require Managed Start. The new graph path was verified by
+              synthetic cases and offline replay of four SMC1500I samples acquired on preview.6; this
+              was not a new USB session. It adds no new hardware compatibility claim. Energy remains an estimate
+              from eligible active-power samples; agreement with a reference meter is unverified.
             </p>
             <p>
               One APC Smart-UPS C 1500 (SMC1500I) has been observed in bounded hardware trials,
@@ -188,10 +189,15 @@
           <details>
             <summary>Can I download an app?</summary>
             <p>
-              Download the notarized preview.6 arm64 app DMG. The source archive is a separate developer download. Preview.5 introduced the Details route and Apple guidance; preview.6 adds widget failure and advancing-age behavior. See the
-              <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.6"
-                >release page</a
-              > and the manual for build and setup details.
+              Download the notarized arm64 DMG from the
+              <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.7">preview.7 release page</a>
+              and verify it with the <strong>App SHA-256</strong> link above. Open it in
+              Finder, drag <strong>UPS Monitor</strong> to Applications, eject the disk image
+              and open the installed copy. Add the medium widget from macOS
+              <strong>Edit Widgets</strong>. The source archive and checksum are separate
+              developer downloads. See the
+              <a href="https://github.com/pettipol/ups-monitor-macos/blob/main/docs/USER_MANUAL.md">user manual</a>
+              for details.
             </p>
           </details>
           <details>
@@ -237,7 +243,7 @@
             <a class="button" href="https://github.com/pettipol/ups-monitor-macos">View the project</a
             ><a
               class="button secondary"
-              href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/ups-monitor-macos-0.1.0-preview.6-source.tar.gz.sha256"
+              href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.7/ups-monitor-macos-0.1.0-preview.7-source.tar.gz.sha256"
               >Source SHA-256</a
             ><a
               class="button secondary"
