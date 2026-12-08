@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## [0.1.0-preview.7] - Source preview
 
+- The medium widget shows battery voltage when the Apple power-source reader reports it.
 - The Managed operational reader can record measurements for history graphs. Select
   **Record history** in Details, start a reading session, then use the clock button
   to browse recorded measurements. An active session can also start recording its
