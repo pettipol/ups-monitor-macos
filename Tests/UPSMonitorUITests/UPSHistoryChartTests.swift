@@ -43,6 +43,20 @@ private func buildPlot(
 }
 
 @Suite struct UPSHistoryChartTests {
+    @Test func archiveBoundaryRoundTripsAndDoesNotInventAMissingSample() throws {
+        let first = plotSnapshot(at: 0, value: 20)
+        let second = MonitorSnapshot(source: plotSource, capturedAt: Date(timeIntervalSince1970: 5),
+                                     status: first.status, metrics: first.metrics, historyBreakBefore: true)
+        let decoder = JSONDecoder()
+        let encoder = JSONEncoder()
+        let legacy = try decoder.decode(MonitorSnapshot.self, from: encoder.encode(first))
+        #expect(legacy.historyBreakBefore == nil)
+        let archived = try decoder.decode(MonitorSnapshot.self, from: encoder.encode(second))
+        #expect(archived.historyBreakBefore == true)
+        let plot = try buildPlot([legacy, archived])
+        #expect(plot.points.map(\.value) == [20, 20])
+        #expect(plot.points.map(\.segment) == [0, 1])
+    }
     @Test func sortsSamplesAndRetainsNegativeAndZeroValues() throws {
         let currentSnapshots = [
             MonitorSnapshot(

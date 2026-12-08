@@ -157,13 +157,16 @@ public struct MonitorSnapshot: Codable, Equatable, Sendable {
     public let capturedAt: Date
     public let status: MonitorStatus
     public let metrics: [MonitorMetric]
+    /// Optional archive continuity boundary; absent in older snapshots and normal live readings.
+    public let historyBreakBefore: Bool?
 
-    public init(schemaVersion: Int = 1, source: MonitorSource, capturedAt: Date, status: MonitorStatus, metrics: [MonitorMetric]) {
+    public init(schemaVersion: Int = 1, source: MonitorSource, capturedAt: Date, status: MonitorStatus, metrics: [MonitorMetric], historyBreakBefore: Bool? = nil) {
         self.schemaVersion = schemaVersion
         self.source = source
         self.capturedAt = capturedAt
         self.status = status
         self.metrics = metrics
+        self.historyBreakBefore = historyBreakBefore
     }
 
     public func validate() throws {
@@ -194,7 +197,7 @@ public struct MonitorSnapshot: Codable, Equatable, Sendable {
         }
     }
 
-    private enum CodingKeys: String, CodingKey { case schemaVersion, source, capturedAt, status, metrics }
+    private enum CodingKeys: String, CodingKey { case schemaVersion, source, capturedAt, status, metrics, historyBreakBefore }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -203,6 +206,7 @@ public struct MonitorSnapshot: Codable, Equatable, Sendable {
         capturedAt = try values.decode(Date.self, forKey: .capturedAt)
         status = try values.decode(MonitorStatus.self, forKey: .status)
         metrics = try values.decode([MonitorMetric].self, forKey: .metrics)
+        historyBreakBefore = try values.decodeIfPresent(Bool.self, forKey: .historyBreakBefore)
         do { try validate() } catch { throw DecodingError.dataCorruptedError(forKey: .metrics, in: values, debugDescription: "Invalid monitor snapshot") }
     }
 }

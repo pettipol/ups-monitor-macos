@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- The Managed operational reader can record measurements for history graphs. Select
+  **Record history** in Details, start a reading session, then use the clock button
+  to browse recorded measurements. An active session can also start recording its
+  current sample when you enable the option. The archive is available after Stop.
+- History graphs leave a break for missing samples. JSON exports retain this
+  break marker. Session energy in Wh remains an estimate based on valid power
+  readings and their covered time.
+
 ## [0.1.0-preview.6] - Source preview
 
 - The desktop widget uses the capture timestamp to update the age of its last reading while it is visible.

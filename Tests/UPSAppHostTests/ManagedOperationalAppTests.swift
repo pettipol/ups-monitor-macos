@@ -29,7 +29,7 @@ final class ManagedOperationalAppTests: XCTestCase {
         await model.connectNUT()
         await model.setHistoryRecording(true)
         await model.setAlertsEnabled(true)
-        XCTAssertFalse(model.recordsHistory)
+        XCTAssertTrue(model.recordsHistory, "Recording is an explicit opt-in and does not start the reader")
         XCTAssertTrue(model.energyEstimates.isEmpty)
         XCTAssertFalse(model.canExport)
         XCTAssertFalse(model.canExportEnergy)
@@ -82,7 +82,7 @@ final class ManagedOperationalAppTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(timeline.now, 11)
         XCTAssertEqual(controller.state, .active)
         XCTAssertEqual(fake.starts, 1)
-        XCTAssertTrue(model.operationMessage?.contains("history and alerts are disabled; active-power energy estimates are enabled") == true)
+        XCTAssertTrue(model.operationMessage?.contains("history recording is optional; alerts are disabled; active-power energy estimates are enabled") == true)
         let quit = await model.prepareToQuit()
         XCTAssertTrue(quit)
         XCTAssertTrue(model.energyEstimates.allSatisfy { $0.state == .unavailable && $0.energyWh == nil },
@@ -148,7 +148,8 @@ private func makeModel(fixture: AppFixture, controller: ManagedSyntheticSessionC
                        clock: @escaping @Sendable () -> TimeInterval = { 0 },
                        sleep: @escaping @Sendable (Duration) async throws -> Void = { _ in },
                        operationalRead: @escaping @Sendable (URL) async throws -> MonitorCoordinator.ReadWithPresentation = { _ in { [] } }) -> MonitorAppModel {
-    MonitorAppModel(observesWorkspace: false, isPreview: false, widgetFixtureMode: .disabled,
+    MonitorAppModel(historyDirectoryURL: fixture.root.appendingPathComponent("history"),
+                    observesWorkspace: false, isPreview: false, widgetFixtureMode: .disabled,
                     widgetSharingBootstrap: fixture.noWidget,
                     launchArguments: arguments,
                     managedSyntheticController: controller,

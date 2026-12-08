@@ -122,6 +122,10 @@ final class MonitorAppModel {
     private var acceptsManagedOperationalEnergy: Bool {
         isManagedOperationalMode && !isWidgetFixture && !isWidgetConfigurationInvalid && !isPreview
     }
+    var canBrowseHistory: Bool { !isSyntheticMode && (!isSupervisedSession || acceptsManagedOperationalEnergy) }
+    var canRecordHistory: Bool { canBrowseHistory && !stopped }
+    var canClearHistory: Bool { canBrowseHistory && historyStore != nil }
+    @ObservationIgnored private var managedHistorySamples: [String: (timing: MonitorOperationalSampleTiming, snapshot: MonitorSnapshot)] = [:]
     private var managedOperationalDisplayLabel: String {
         isWidgetFixture ? "Synthetic frozen operational candidate · Unqualified"
             : "Operational session · unqualified · macOS 27+ arm64"
@@ -307,7 +311,7 @@ final class MonitorAppModel {
         return "\(Int(value.rounded()))%"
     }
 
-    var canExport: Bool { !stopped && !isSupervisedSession && historyStore != nil && !(history?.isEmpty ?? true) && !isSyntheticMode }
+    var canExport: Bool { canBrowseHistory && historyStore != nil && !(history?.isEmpty ?? true) }
     var canExportEnergy: Bool { !stopped && !isSupervisedSession && !isSyntheticMode && energyEstimates.contains { $0.energyWh != nil } }
 
     func startIfNeeded() async {
@@ -336,7 +340,9 @@ final class MonitorAppModel {
             energyEstimates = []
             configureWidgetSharing()
             readState = .stopped
-            operationMessage = "\(managedSessionKind) candidate ready; history, energy estimates and alerts are disabled"
+            operationMessage = acceptsManagedOperationalEnergy
+                ? "Operational candidate ready; history recording is optional; alerts are disabled"
+                : "\(managedSessionKind) candidate ready; history, energy estimates and alerts are disabled"
             return
         case let .supervised(directory):
             await startSessionDirectory(directory, synthetic: false)
@@ -472,7 +478,7 @@ final class MonitorAppModel {
                     }
                     managedSyntheticSession.markFeedReady()
                     operationMessage = acceptsManagedOperationalEnergy
-                        ? "Operational session active; history and alerts are disabled; active-power energy estimates are enabled"
+                        ? "Operational session active; history recording is optional; alerts are disabled; active-power energy estimates are enabled"
                         : "\(managedSessionKind) local session; history, energy estimates and alerts are disabled"
                     return
                 }
@@ -702,7 +708,7 @@ final class MonitorAppModel {
     }
 
     func setHistoryRecording(_ enabled: Bool) async {
-        guard !isSyntheticMode, !isSupervisedSession, !stopped, !historyTransition else { return }
+        guard canRecordHistory, !historyTransition else { return }
         historyTransition = true
         defer { historyTransition = false }
         if !enabled {
@@ -720,12 +726,12 @@ final class MonitorAppModel {
     }
 
     func openHistoryBrowser() async {
-        guard !isSyntheticMode, !isSupervisedSession, !stopped else { return }
+        guard canBrowseHistory else { return }
         do {
             let store = try openHistoryStore()
             historyBrowser?.close()
             let browser = HistoryBrowserModel(store: store, onMutation: { [weak self] in
-                guard let self, !self.stopped else { return }
+                guard let self else { return }
                 self.historyQueryGeneration += 1
                 self.history = nil
                 self.lastHistoryCapture = nil
@@ -734,7 +740,6 @@ final class MonitorAppModel {
             historyBrowser = browser
             await browser.refresh()
         } catch {
-            guard !stopped else { return }
             operationMessage = "History storage unavailable"
         }
     }
@@ -755,10 +760,9 @@ final class MonitorAppModel {
     }
 
     func clearHistory() async {
-        guard let historyStore, !isSyntheticMode, !isSupervisedSession, !stopped else { return }
+        guard let historyStore, canBrowseHistory else { return }
         do {
             _ = try await historyStore.clear()
-            guard !stopped else { return }
             historyQueryGeneration += 1
             history = []
             lastHistoryCapture = nil
@@ -771,25 +775,26 @@ final class MonitorAppModel {
     }
 
     func export(_ format: HistoryExportFormat) {
-        guard let historyStore, let selected, !isSyntheticMode, !isSupervisedSession, !stopped else { return }
+        guard let historyStore, let selected, canBrowseHistory else { return }
         let capturedSource = selected.source
         let end = now
         Task {
-            guard !stopped else { return }
+            guard canBrowseHistory else { return }
+            let generation = backendGeneration
             do {
                 let query = try HistoryQuery(start: end.addingTimeInterval(-3_600), end: end, source: capturedSource)
                 let data = try await historyStore.export(query, format: format)
-                guard !stopped else { return }
+                guard canBrowseHistory, generation == backendGeneration else { return }
                 let panel = NSSavePanel()
                 panel.allowedContentTypes = format == .json ? [.json] : [.commaSeparatedText]
                 panel.nameFieldStringValue = format == .json ? "ups-history.json" : "ups-history.csv"
                 panel.title = "Export Current Source: Past Hour"
-                guard panel.runModal() == .OK, !stopped, let url = panel.url else { return }
+                guard panel.runModal() == .OK, canBrowseHistory, generation == backendGeneration, let url = panel.url else { return }
                 try data.write(to: url, options: [.atomic])
-                guard !stopped else { return }
+                guard canBrowseHistory else { return }
                 operationMessage = nil
             } catch {
-                guard !stopped else { return }
+                guard canBrowseHistory else { return }
                 operationMessage = "History export unavailable"
             }
         }
@@ -832,6 +837,12 @@ final class MonitorAppModel {
         acquisitionSucceeded = selectedState?.freshness == .fresh
         updateEnergy(receivedUptime: state.lastSuccessUptime,
                      operationalTiming: selectedState?.operationalSampleTiming)
+        if acceptsManagedOperationalEnergy, state.acquisition == .succeeded {
+            for source in state.sources {
+                await persistManagedHistory(source.snapshot, timing: source.operationalSampleTiming,
+                                            generation: generation)
+            }
+        }
         if state.storageFailure {
             operationMessage = "History storage unavailable"
         }
@@ -1052,7 +1063,7 @@ final class MonitorAppModel {
     }
 
     private func updateHistory(force: Bool = false) async {
-        guard !isSupervisedSession, !stopped, let historyStore, let selected,
+        guard canBrowseHistory, let historyStore, let selected,
               force || selected.capturedAt != lastHistoryCapture else { return }
         let key = UPSMonitorFormatters.sourceKey(for: selected)
         historyQueryGeneration += 1
@@ -1060,13 +1071,63 @@ final class MonitorAppModel {
         do {
             let query = try HistoryQuery(start: now.addingTimeInterval(-3_600), end: now, source: selected.source)
             let records = try await historyStore.query(query)
-            guard !stopped, selectedSourceKey == key, generation == historyQueryGeneration else { return }
+            guard selectedSourceKey == key, generation == historyQueryGeneration else { return }
             history = records
             lastHistoryCapture = selected.capturedAt
             if operationMessage == "History unavailable" { operationMessage = nil }
         } catch {
-            guard !stopped, selectedSourceKey == key, generation == historyQueryGeneration else { return }
+            guard selectedSourceKey == key, generation == historyQueryGeneration else { return }
             operationMessage = "History unavailable"
+        }
+    }
+
+    /// Archive only validated operational measurements; repeated polls and control events are not samples.
+    private func persistManagedHistory(_ snapshot: MonitorSnapshot, timing: MonitorOperationalSampleTiming?,
+                                       generation: UInt64) async {
+        guard acceptsManagedOperationalEnergy, recordsHistory, !stopped, !sleeping,
+              !backendTransition, !managedStopInProgress, managedSession.launchInvoked,
+              managedSession.state == .active, generation == backendGeneration,
+              snapshot.source.provider == .nut, let timing, let historyStore,
+              evaluateFreshness(snapshot: snapshot, now: now, maximumAge: maximumAge) == .fresh else { return }
+        var breakBefore = false
+        let key = UPSMonitorFormatters.sourceKey(for: snapshot)
+        if let previous = managedHistorySamples[key] {
+            guard timing.sequence > previous.timing.sequence,
+                  timing.elapsedMilliseconds > previous.timing.elapsedMilliseconds,
+                  snapshot.capturedAt > previous.snapshot.capturedAt else { return }
+            breakBefore = timing.sequence - previous.timing.sequence != 1
+                || timing.slot - previous.timing.slot != 1
+                || timing.missedSlots != previous.timing.missedSlots
+        }
+        let record = MonitorSnapshot(source: snapshot.source, capturedAt: snapshot.capturedAt,
+                                     status: snapshot.status, metrics: snapshot.metrics,
+                                     historyBreakBefore: breakBefore ? true : nil)
+        // Reserve before awaiting the store so concurrent refreshes cannot append this sequence twice.
+        let previous = managedHistorySamples[key]
+        managedHistorySamples[key] = (timing, snapshot)
+        do {
+            if previous == nil {
+                let query = try HistoryQuery(start: snapshot.capturedAt, end: snapshot.capturedAt, source: snapshot.source, limit: 1)
+                if let existing = try await historyStore.query(query).first {
+                    guard existing.status == snapshot.status, existing.metrics == snapshot.metrics else {
+                        throw HistoryError.conflictingSample
+                    }
+                    return
+                }
+            }
+            guard !stopped, recordsHistory, !sleeping, !backendTransition, !managedStopInProgress,
+                  managedSession.state == .active, generation == backendGeneration else {
+                if managedHistorySamples[key]?.timing == timing { managedHistorySamples[key] = previous }
+                return
+            }
+            try await historyStore.append(record, now: now)
+            guard generation == backendGeneration else { return }
+            await updateHistory(force: true)
+        } catch {
+            if generation == backendGeneration {
+                if managedHistorySamples[key]?.timing == timing { managedHistorySamples[key] = previous }
+                operationMessage = "History storage unavailable"
+            }
         }
     }
 
@@ -1143,6 +1204,7 @@ final class MonitorAppModel {
                     return
                 }
                 sessionLaunchMode = .none
+                recordsHistory = false
                 managedOperationalStartFailed = false
                 allowsManagedAppleReturn = false
             }
@@ -1247,13 +1309,13 @@ final class MonitorAppModel {
         widgetAcquisition = nil
         await alerts.suspend()
         if backend == .supervisedSession {
-            recordsHistory = false
+            if !acceptsManagedOperationalEnergy { recordsHistory = false }
             historyBrowser?.close()
             historyBrowser = nil
             resetEnergyState()
             if acceptsManagedOperationalEnergy {
                 energyEstimates = energyTracker.summaries
-                operationMessage = "Operational session active; history and alerts are disabled; active-power energy estimates are enabled"
+                operationMessage = "Operational session active; history recording is optional; alerts are disabled; active-power energy estimates are enabled"
             } else {
                 energyEstimates = []
                 operationMessage = "Supervised session is unqualified; history, energy estimates and alerts are disabled"

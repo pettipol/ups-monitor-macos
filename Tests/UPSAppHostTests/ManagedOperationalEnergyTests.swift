@@ -4,11 +4,119 @@ import UPSEnergy
 import UPSModel
 import UPSWidgetData
 import UPSWidgetBridge
+import UPSHistory
+import UPSMonitorUI
 @testable import UPSRuntime
 @testable import UPSAppHost
 
 @MainActor
 final class ManagedOperationalEnergyTests: XCTestCase {
+    func testManagedHistoryOptInUsesCurrentMeasurementAndClearDoesNotResurrectIt() async throws {
+        let fixture = try ManagedEnergyFixture()
+        defer { fixture.remove() }
+        let controller = ManagedSyntheticSessionController(root: { fixture.sessionsRoot }, makeProcess: { ManagedEnergyProcess() })
+        let model = makeModel(fixture: fixture, controller: controller, launchManaged: false)
+        await model.startIfNeeded()
+        await model.selectManagedOperationalMode()
+        await model.startManagedSession()
+        await waitUntil { model.selected != nil }
+        XCTAssertFalse(model.recordsHistory)
+        await model.setHistoryRecording(true)
+        model.refresh()
+        await waitUntil { model.history?.count == 1 }
+        // Opt-in deliberately includes the current fresh measurement, never backfills earlier samples.
+        XCTAssertEqual(model.history?.first?.capturedAt, model.selected?.capturedAt)
+        await model.clearHistory()
+        model.refresh()
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(model.history?.count, 0, "A cached poll must not recreate explicitly cleared history")
+        fixture.advance(by: 5)
+        model.refresh()
+        await waitUntil { model.history?.count == 1 }
+        await model.useAppleBackend()
+        XCTAssertEqual(model.backend, .apple)
+        XCTAssertFalse(model.recordsHistory, "Managed opt-in must not silently enable Apple archival")
+        await model.stop()
+    }
+    func testRealOperationalDecoderFeedsHistoryAcrossSamplesAndControlStop() async throws {
+        let fixture = try ManagedEnergyFixture()
+        defer { fixture.remove() }
+        let controller = ManagedSyntheticSessionController(root: { fixture.sessionsRoot }, makeProcess: { ManagedEnergyProcess() })
+        let model = makeModel(fixture: fixture, controller: controller, wireSamples: true)
+        await model.setHistoryRecording(true)
+        await model.startManagedSession()
+        await waitUntil { model.history?.count == 1 }
+        let directory = try XCTUnwrap(controller.workspace?.feedDirectoryURL)
+        for delta in [5.0, 10.0] {
+            fixture.advance(by: delta)
+            try fixture.publishOperationalSample(to: directory)
+            model.refresh()
+            let expected = delta == 5 ? 2 : 3
+            await waitUntil { model.history?.count == expected }
+        }
+        let stored = try XCTUnwrap(model.history)
+        XCTAssertEqual(stored.map { $0.metrics.first { $0.id == .upsRealPower }?.provenance },
+                       [.driverDerived, .driverDerived, .driverDerived])
+        XCTAssertEqual(stored.last?.historyBreakBefore, true)
+        XCTAssertEqual(Set(stored.map { $0.source.sessionID }).count, 1)
+        let stopResult = await model.stopManagedSession()
+        XCTAssertTrue(stopResult)
+        await model.openHistoryBrowser()
+        XCTAssertEqual(model.historyBrowser?.page?.records.count, 3, "Stop receipts and capture reports are not measurements")
+        await model.stop()
+        await model.openHistoryBrowser()
+        XCTAssertEqual(model.historyBrowser?.page?.records, stored, "The same source history survives database close and reopen")
+        model.historyBrowser?.close()
+    }
+    func testManagedHistoryArchivesOnlyDistinctOperationalSamplesAndReopensAfterStop() async throws {
+        let fixture = try ManagedEnergyFixture()
+        defer { fixture.remove() }
+        let controller = ManagedSyntheticSessionController(root: { fixture.sessionsRoot }, makeProcess: { ManagedEnergyProcess() })
+        let model = makeModel(fixture: fixture, controller: controller)
+        XCTAssertTrue(model.canBrowseHistory)
+        await model.setHistoryRecording(true)
+        await model.startManagedSession()
+        await waitUntil { model.history?.count == 1 }
+        model.refresh()
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(model.history?.count, 1, "Polling an unchanged source sample must not manufacture history")
+        fixture.advance(by: 5)
+        model.refresh()
+        await waitUntil { model.history?.count == 2 }
+        fixture.advance(by: 10)
+        model.refresh()
+        await waitUntil { model.history?.count == 3 }
+        let snapshots = try XCTUnwrap(model.history)
+        XCTAssertEqual(snapshots.last?.historyBreakBefore, true, "Skipped slots must split even a short plot interval")
+        let plot = try HistoryPlotBuilder.build(snapshots: snapshots, source: snapshots[0].source,
+                                               metric: .upsRealPower, maximumGap: 20)
+        XCTAssertEqual(plot.points.map(\.segment), [0, 0, 1])
+        let stopped = await model.stopManagedSession()
+        XCTAssertTrue(stopped)
+        await model.stop()
+        await model.openHistoryBrowser()
+        XCTAssertEqual(model.historyBrowser?.page?.records.count, 3, "Browsing a stopped reader must reopen only the local database")
+        XCTAssertFalse(model.canRecordHistory)
+        let data = try XCTUnwrap(model.historyBrowser).exportData(.json)
+        let text = try XCTUnwrap(String(data: data, encoding: .utf8))
+        XCTAssertFalse(text.contains(fixture.container.path), "Archive export must not contain local evidence paths")
+        XCTAssertFalse(text.contains("fixture-reader"), "Launch and control data must not enter measurement history")
+        model.historyBrowser?.close()
+    }
+
+    func testManagedWidgetFixtureCannotCreateHistoryStorage() async throws {
+        let fixture = try ManagedEnergyFixture()
+        defer { fixture.remove() }
+        let controller = ManagedSyntheticSessionController(root: { fixture.sessionsRoot }, makeProcess: { ManagedEnergyProcess() })
+        let model = makeModel(fixture: fixture, controller: controller, widgetFixtureMode: .enabled)
+        await model.setHistoryRecording(true)
+        await model.openHistoryBrowser()
+        XCTAssertFalse(model.recordsHistory)
+        XCTAssertFalse(model.canBrowseHistory)
+        XCTAssertNil(model.historyBrowser)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.container.appendingPathComponent("history").path))
+        await model.stop()
+    }
     func testOperationalEnergyUsesObservedWTimeAndBreaksOnSequenceGapOrRegression() async throws {
         let fixture = try ManagedEnergyFixture()
         defer { fixture.remove() }
@@ -123,6 +231,7 @@ final class ManagedOperationalEnergyTests: XCTestCase {
         let firstProcess = ManagedEnergyProcess()
         let firstController = ManagedSyntheticSessionController(root: { fixture.sessionsRoot }, makeProcess: { firstProcess })
         let firstModel = makeModel(fixture: fixture, controller: firstController, sessionID: "energy-session-one")
+        await firstModel.setHistoryRecording(true)
         await firstModel.startManagedSession()
         await waitUntil { firstModel.energyEstimates.count > 1 && firstModel.energyEstimates[1].state == .collecting }
         fixture.advance(by: 5)
@@ -130,25 +239,31 @@ final class ManagedOperationalEnergyTests: XCTestCase {
         await waitUntil { firstModel.energyEstimates.count > 1 && firstModel.energyEstimates[1].coveredDurationSeconds == 5 }
         await firstModel.stopManagedSession()
         XCTAssertEqual(try XCTUnwrap(upsEstimate(firstModel).energyWh), 5, accuracy: 1e-9)
+        await firstModel.stop()
 
         fixture.advance(by: 100)
         let secondProcess = ManagedEnergyProcess()
         let secondController = ManagedSyntheticSessionController(root: { fixture.sessionsRoot }, makeProcess: { secondProcess })
         let secondModel = makeModel(fixture: fixture, controller: secondController, sessionID: "energy-session-two")
+        await secondModel.setHistoryRecording(true)
         await secondModel.startManagedSession()
         await waitUntil { secondModel.energyEstimates.count > 1 && secondModel.energyEstimates[1].state == .collecting }
         XCTAssertNil(try upsEstimate(secondModel).energyWh,
                      "A new run starts with no prior-session energy total")
         XCTAssertEqual(try upsEstimate(secondModel).coveredDurationSeconds, 0)
         await secondModel.stopManagedSession()
-        await firstModel.stop()
+        await secondModel.openHistoryBrowser()
+        XCTAssertEqual(secondModel.historyBrowser?.sessions.count, 2, "Managed runs keep their original, distinct source sessions")
         await secondModel.stop()
     }
 
     private func makeModel(fixture: ManagedEnergyFixture,
                            controller: ManagedSyntheticSessionController,
                            widgetPublisher: WidgetSnapshotPublisher? = nil,
-                           sessionID: String = "energy-session-one") -> MonitorAppModel {
+                           sessionID: String = "energy-session-one",
+                           widgetFixtureMode: WidgetFixtureMode = .disabled,
+                           wireSamples: Bool = false,
+                           launchManaged: Bool = true) -> MonitorAppModel {
         let reader: @Sendable (URL) async throws -> MonitorCoordinator.ReadWithPresentation = { _ in
             {
                 let timing = fixture.operationalTiming
@@ -157,19 +272,27 @@ final class ManagedOperationalEnergyTests: XCTestCase {
                 }
             }
         }
+        let wireReader: @Sendable (URL) async throws -> MonitorCoordinator.ReadWithPresentation = { directory in
+            let decoder = try await NUTOperationalSampleReader.connect(directoryURL: directory,
+                clock: { fixture.date }, monotonicClock: { fixture.uptime })
+            return { try await decoder.readWithTiming() }
+        }
         let start: @MainActor (ManagedSyntheticSessionController) throws -> URL = { target in
-            try target.start(profile: ManagedRuntimeProfile.operational) { _, launchID in
+            let directory = try target.start(profile: ManagedRuntimeProfile.operational) { _, launchID in
                 ManagedSyntheticLaunch(executableURL: fixture.root.appendingPathComponent("fixture-reader"),
                                        arguments: ["fixture-reader", launchID])
             }
+            if wireSamples { try fixture.publishOperationalSample(to: directory) }
+            return directory
         }
-        return MonitorAppModel(clock: { fixture.date }, monotonicClock: { fixture.uptime },
-            observesWorkspace: false, isPreview: false, widgetFixtureMode: .disabled,
+        return MonitorAppModel(read: { [] }, clock: { fixture.date }, monotonicClock: { fixture.uptime },
+            historyDirectoryURL: fixture.container.appendingPathComponent("history"),
+            observesWorkspace: false, isPreview: false, widgetFixtureMode: widgetFixtureMode,
             widgetPublisher: widgetPublisher,
             widgetSharingBootstrap: .init(directoryURL: { throw ManagedSyntheticError.configuration }, reload: {}),
-            launchArguments: ["app", "--managed-operational-session"],
+            launchArguments: launchManaged ? ["app", "--managed-operational-session"] : ["app"],
             managedSyntheticController: controller,
-            operationalSessionReadFactory: reader,
+            operationalSessionReadFactory: wireSamples ? wireReader : reader,
             operationalStart: start)
     }
 
@@ -246,6 +369,39 @@ private final class ManagedEnergyFixture: @unchecked Sendable {
             capturedAt: captured, status: MonitorStatus(lineState: .onLine, quality: .available),
             metrics: [MonitorMetric(id: .upsRealPower, value: 3_600, unit: .watts,
                                     quality: .available, provenance: .reported)])]
+    }
+
+    func publishOperationalSample(to directory: URL) throws {
+        let timing = operationalTiming
+        let ms = timing.elapsedMilliseconds
+        let reported = ["ups.status", "battery.charge", "battery.runtime", "battery.voltage", "battery.temperature",
+                        "ups.temperature", "input.voltage", "input.frequency", "output.voltage", "output.current",
+                        "output.frequency", "ups.load", "experimental.ups.load.apparent"]
+        let values = ["ups.status": "OL", "battery.charge": "80", "ups.realpower": "240", "ups.power": "300",
+                      "ups.load": "24", "experimental.ups.load.apparent": "20",
+                      "ups.realpower.nominal": "1000", "ups.power.nominal": "1500"]
+        var fields: [String: [String: Any]] = [:]
+        for (kind, names) in [("reported", reported), ("static", ["ups.realpower.nominal", "ups.power.nominal"]),
+                              ("driverDerived", ["ups.realpower", "ups.power"])] {
+            for key in names {
+                if let value = values[key] {
+                    fields[key] = ["kind": kind, "state": "observed", "value": value, "observed_ms": kind == "static" ? 0 : ms]
+                } else {
+                    fields[key] = ["kind": kind, "state": "unavailable", "value": NSNull(), "observed_ms": NSNull()]
+                }
+            }
+        }
+        let proto = "ups-monitor.continuous.v2"
+        let sample: [String: Any] = ["protocol": proto, "schema_version": 2, "type": "sample",
+            "sequence": timing.sequence, "slot": timing.slot, "elapsed_ms": ms, "missed_slots": timing.missedSlots,
+            "fields": fields]
+        let started = Int64(origin.timeIntervalSince1970 * 1000)
+        let envelope: [String: Any] = ["protocol": proto, "schema_version": 2, "source_id": "operational-source",
+            "session_id": "0123456789abcdef0123456789abcdef", "state": "active", "started_at_unix_ms": started,
+            "published_at_unix_ms": started + Int64(ms), "terminal_reason": NSNull(), "sample": sample]
+        let url = directory.appendingPathComponent("sample.json")
+        try JSONSerialization.data(withJSONObject: envelope).write(to: url, options: .atomic)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 
     func remove() { try? FileManager.default.removeItem(at: container) }

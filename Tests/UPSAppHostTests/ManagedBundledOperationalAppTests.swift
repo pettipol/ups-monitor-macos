@@ -30,7 +30,7 @@ final class ManagedBundledOperationalAppTests: XCTestCase {
         await model.connectNUT()
         await model.setHistoryRecording(true)
         await model.setAlertsEnabled(true)
-        XCTAssertFalse(model.recordsHistory)
+        XCTAssertTrue(model.recordsHistory, "Recording is an explicit opt-in and does not start the reader")
         XCTAssertTrue(model.energyEstimates.isEmpty)
         XCTAssertFalse(model.canExport)
         XCTAssertFalse(model.canExportEnergy)
@@ -107,6 +107,7 @@ final class ManagedBundledOperationalAppTests: XCTestCase {
 private func makeBundledModel(_ fixture: BundledAppFixture, controller: ManagedSyntheticSessionController,
                               reads: BundledAppReadCounter, arguments: [String]) -> MonitorAppModel {
     MonitorAppModel(read: { await reads.increment(); return [] },
+        historyDirectoryURL: fixture.root.appendingPathComponent("history"),
         observesWorkspace: false, isPreview: false, widgetFixtureMode: .disabled,
         widgetSharingBootstrap: .init(directoryURL: { throw ManagedSyntheticError.configuration }, reload: {}),
         launchArguments: arguments, managedSyntheticController: controller,

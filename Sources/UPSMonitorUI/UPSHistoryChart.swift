@@ -76,7 +76,7 @@ public enum HistoryPlotBuilder {
 
             if let previous {
                 let gap = snapshot.capturedAt.timeIntervalSince(previous.date)
-                if gap > maximumGap || sample.provenance.rawValue != previous.provenance.rawValue {
+                if snapshot.historyBreakBefore == true || gap > maximumGap || sample.provenance.rawValue != previous.provenance.rawValue {
                     segment += 1
                 }
             } else if !points.isEmpty {
