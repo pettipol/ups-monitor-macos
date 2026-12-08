@@ -10,6 +10,16 @@ Dopo aver aperto l’app installata, scegli l’icona sulla barra dei menu → *
 
 Il widget mostra l’esito della lettura gestita e il tempo trascorso dall’ultima misura. Dopo un errore puoi aprire i Dettagli per controllare il messaggio della sessione e l’orario del campione conservato. Una nuova sessione inizia una nuova stima di energia. Consulta i [collaudi hardware](COMPATIBILITY.md) e le [informazioni sulla privacy](PRIVACY_AUDIT.md).
 
+Una sessione breve separata sulla DMG notarizzata preview.6 build 5 ha usato
+un SMC1500I alimentato dalla rete: quattro campioni hanno superato la
+validazione. Dopo Stop, il lettore Managed incluso nel bundle è terminato
+normalmente e ha rilasciato USB. L’app ha riportato carica,
+autonomia stimata, tensioni, frequenze, corrente in uscita, temperatura e
+carico; W e VA erano derivati e Wh stimati sul tempo coperto. Non sono state
+provate l’alimentazione a batteria né la precisione rispetto a un contatore. In
+build 5 le letture Managed non vengono salvate nei grafici dello storico.
+Consulta il [riscontro circoscritto](COMPATIBILITY.md#preview6-notarized-dmg-short-smc1500i-session).
+
 ## Novità della preview.5, build 4
 
 La finestra Dettagli aggiunge **App status**, che indica lettore selezionato e

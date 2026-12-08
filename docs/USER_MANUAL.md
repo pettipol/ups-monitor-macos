@@ -10,6 +10,14 @@ After opening the installed app, use the menu-bar icon → **Open details** and 
 
 The widget shows the outcome of a managed capture and the age of the last measurement. After a reader error, open Details to check the session message and the time of the retained sample. A new session starts a new energy estimate. See the [hardware trials](COMPATIBILITY.md) and [privacy information](PRIVACY_AUDIT.md).
 
+A separate short session on the notarized preview.6 build 5 DMG used one
+SMC1500I on mains: four samples passed validation. After Stop, the bundled
+Managed reader exited normally and released USB. The app reported the
+charge, estimated runtime, voltages, frequencies, output current, temperature
+and load; W and VA were derived, and Wh was estimated over covered time. This
+does not test battery operation or meter accuracy. Managed readings are not
+saved to the standard history graphs in build 5. See the [scoped record](COMPATIBILITY.md#preview6-notarized-dmg-short-smc1500i-session).
+
 ## What's new in preview.5 build 4
 
 The Details window adds **App status**, which identifies the selected reader and
