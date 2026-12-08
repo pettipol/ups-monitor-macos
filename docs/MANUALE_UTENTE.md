@@ -20,26 +20,21 @@ provate l’alimentazione a batteria né la precisione rispetto a un contatore. 
 build 5 le letture Managed non vengono salvate nei grafici dello storico.
 Consulta il [riscontro circoscritto](COMPATIBILITY.md#preview6-notarized-dmg-short-smc1500i-session).
 
-## Novità della preview.5, build 4
+## Installare app e widget
 
-La finestra Dettagli aggiunge **App status**, che indica lettore selezionato e
-stato della lettura in modalità Apple. In modalità Managed, la sessione mostra
-i propri comandi Start/Stop e il proprio stato. I widget piccolo e medio
-contengono un collegamento ai dettagli. La preview.4 non include questo percorso.
-Nella build locale preview.5 è stato verificato che l’apertura dell’URL porta in
-primo piano la finestra esistente. Non è stato dimostrato un normale clic su un
-widget desktop non coperto da altre
-finestre. Se Apple riporta solo dati di base, il widget spiega dove avviare la
-lettura avanzata. Queste modifiche non aggiungono compatibilità hardware.
+Apri la DMG della preview.6 nel Finder, trascina **UPS Monitor** in Applicazioni,
+espelli l’immagine e apri la copia installata. Fai clic con il tasto destro su
+un punto vuoto della scrivania, scegli **Modifica widget**, cerca **UPS Monitor**
+e aggiungi il formato medio per vedere tensioni, carico e potenza. La DMG
+pubblica include il lettore USB avanzato, che richiede un Mac con chip Apple e
+macOS 27 o successivo.
 
 ![Widget medio con un campione Apple sintetico e le indicazioni per le letture avanzate](images/widget-apple-basic-preview5-synthetic.png)
 
-Se hai un pacchetto app/widget compilato e firmato separatamente, per installarlo
-apri la DMG nel Finder, copia **UPS Monitor** in Applicazioni, espelli
-l’immagine e apri la copia installata. Poi aggiungi **UPS Monitor** da
-**Modifica widget** sulla scrivania. La preview.5 è una release pubblica dei
-sorgenti, non un’app da scaricare; i miglioramenti del widget sono disponibili
-nella build locale di sviluppo.
+Per vedere tutte le misure scegli **Open details** dall’icona nella barra
+dei menu. Sulla build 5 installata anche l’apertura diretta del collegamento
+usato dal widget ha portato Dettagli in primo piano. Aprire Dettagli conserva
+lo stato del lettore.
 
 ![Anteprima sintetica del widget medio: Wh stimate e copertura](images/managed-energy-widget-synthetic.png)
 
@@ -86,7 +81,7 @@ continuativo o con altri UPS. Vedi [prove registrate](COMPATIBILITY.md#smc1500i-
 
 ## Lettura del widget
 
-**Vedi la carica e sei campi «Not reported»?** Guarda il nome accanto al modello. **Apple** indica che l’ultimo campione arriva da macOS. In una build che include il lettore gestito fornito separatamente, scegli l’icona sulla barra dei menu → **Open details** → **Managed** → **Start operational session** per richiedere letture avanzate. **11 sec ago** indica l’età calcolata per la voce WidgetKit visualizzata; può restare sullo schermo fino al successivo ridisegno e non è un heartbeat del processo. L’ora **Captured** e la finestra **App status** mostrano rispettivamente l’orario del campione e lo stato della lettura. **On line** descrive la rete elettrica al momento dell’osservazione. Il widget da solo non stabilisce se l’app sia aperta adesso.
+**Vedi la carica e sei campi «Not reported»?** Guarda il nome accanto al modello. **Apple** indica che l’ultimo campione arriva da macOS. Se usi la DMG pubblica della preview.6, scegli l’icona sulla barra dei menu → **Open details** → **Managed** → **Start operational session** per richiedere letture avanzate. **11 sec ago** indica l’età del campione quando WidgetKit lo ha visualizzato. Questa indicazione può restare ferma fino al prossimo aggiornamento del widget. L’ora **Captured** e la finestra **App status** mostrano rispettivamente l’orario del campione e lo stato della lettura. **On line** descrive la rete elettrica al momento dell’osservazione. Il widget da solo non stabilisce se l’app sia aperta adesso.
 
 Aggiungi **UPS Monitor** al desktop dalla galleria dei widget del Centro
 Notifiche di macOS. L’estensione legge lo snapshot condiviso e filtrato dall’app;
@@ -132,15 +127,14 @@ indica una misura fisica sul lato uscita. Se manca la potenza o la copertura è
 insufficiente, compare **Energy not available**, non `0 Wh`. Dettagli:
 [contratto della vista energia](ENERGY_UI.md).
 
-Le sessioni gestite disattivano lo storico standard e gli avvisi. Nell’app
-ordinaria, la registrazione è facoltativa tramite **Record history**; disattivarla
-ferma nuove registrazioni ma non cancella quelle esistenti. Storico ed
-esportazioni restano locali e avviati dall’utente. Vedi [privacy e archiviazione](PRIVACY_AUDIT.md).
-Per aprire il grafico dello storico, attiva **Record history** nell’app
-ordinaria; poi, in Dettagli, scegli il pulsante con l’orologio (**Browse stored
-history**). Seleziona una sessione registrata, un intervallo e una metrica. Il
-grafico mostra solo i campioni salvati: se lo storico è vuoto, non ci sono
-sessioni da rappresentare.
+Nella preview.6 build 5 **Record history** salva le letture di Apple o di un
+server NUT esterno. Attivalo prima di raccogliere i campioni. In Dettagli scegli
+il pulsante con l’orologio (**Browse stored history**), una sessione registrata,
+l’intervallo e la grandezza. Quando disattivi la registrazione, i campioni già
+raccolti restano sul Mac. Il lettore **Managed** incluso nella build 5 mostra
+le misure in diretta e l’energia stimata della sessione. Il salvataggio di
+quelle misure per i grafici successivi è una [novità della prossima build](https://github.com/pettipol/ups-monitor-macos/pull/24).
+Vedi [privacy e archiviazione](PRIVACY_AUDIT.md).
 
 ## Compatibilità, privacy e accessibilità
 

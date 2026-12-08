@@ -18,21 +18,19 @@ and load; W and VA were derived, and Wh was estimated over covered time. This
 does not test battery operation or meter accuracy. Managed readings are not
 saved to the standard history graphs in build 5. See the [scoped record](COMPATIBILITY.md#preview6-notarized-dmg-short-smc1500i-session).
 
-## What's new in preview.5 build 4
+## Installing the app and widget
 
-The Details window adds **App status**, which identifies the selected reader and
-read state while the app is in Apple mode. In Managed mode, the session has its
-own status and Start/Stop controls. The small and medium widgets include a link
-to Details. Preview.4 does not include that route. Opening the URL brought the existing window forward in the local preview.5 development build. A normal click on an uncovered desktop widget has not been demonstrated.
-The widget also explains where to start advanced reading when Apple reports only
-basic values. These changes do not add hardware compatibility.
+Open the preview.6 disk image in Finder, drag **UPS Monitor** to Applications,
+eject the image and open the installed copy. Control-click an empty area of the
+desktop, choose **Edit Widgets**, search for **UPS Monitor** and add the medium
+size to see voltage, load and power. The public disk image includes the reader.
+Its advanced USB mode requires Apple silicon and macOS 27 or later.
 
 ![Medium widget with a synthetic Apple sample and instructions for advanced readings](images/widget-apple-basic-preview5-synthetic.png)
 
-If you have a separately built and signed app/widget package, install it by
-opening its DMG in Finder, copying **UPS Monitor** into Applications, ejecting
-the image and opening the installed copy. Then add **UPS Monitor** from the
-desktop’s **Edit Widgets** gallery. Preview.5 is a public source release, not an app download; the widget improvements are available in the local development build.
+For the full set of readings, open the menu-bar icon and choose **Open details**.
+The installed build 5 also brought Details to the foreground when its widget
+link was opened directly. Opening Details preserves the current reader state.
 
 ![Synthetic medium widget preview: estimated Wh and coverage](images/managed-energy-widget-synthetic.png)
 
@@ -76,7 +74,7 @@ use. See [the recorded trials](COMPATIBILITY.md#smc1500i-continuous-app-and-widg
 
 ## Reading the widget
 
-**Seeing charge and six “Not reported” values?** Look at the provider beside the model name. **Apple** means the latest sample came from macOS. In an app build that includes the separately supplied managed reader, choose the menu-bar icon → **Open details** → **Managed** → **Start operational session** to request advanced readings. **11 sec ago** is the sample age calculated for the displayed WidgetKit entry; it can remain visible until the next redraw and is not a process heartbeat. **Captured** and **App status** show the sample time and read state. **On line** describes mains power at that observation. The widget alone cannot establish whether the app is running now.
+**Seeing charge and six “Not reported” values?** Look at the provider beside the model name. **Apple** means the latest sample came from macOS. With the public preview.6 disk image, choose the menu-bar icon → **Open details** → **Managed** → **Start operational session** to request advanced readings. **11 sec ago** gives the sample age when WidgetKit last drew it. The displayed age may stay fixed until WidgetKit draws again. **Captured** and **App status** show the sample time and read state. **On line** describes mains power at that observation. The widget alone cannot establish whether the app is running now.
 
 Add **UPS Monitor** from the macOS Notification Center widget gallery to the
 desktop. The extension reads the app's sanitized shared snapshot; it does not
@@ -120,14 +118,14 @@ Input and UPS channels are separate; **UPS** is not a physical output-location
 measurement. Missing power or insufficient coverage yields **Energy not
 available**, not `0 Wh`. Details: [energy UI contract](ENERGY_UI.md).
 
-Managed sessions keep the standard history browser and alerts disabled. In the
-ordinary app, history recording is opt-in via **Record history**; turning it off
-stops new recording but does not erase existing history. History and exports
-remain local and user initiated. See [privacy and storage](PRIVACY_AUDIT.md).
-To view the history graph, enable **Record history** while using the ordinary
-app, then select the clock button (**Browse stored history**) in Details. Choose
-a recorded session, time range and metric. The graph contains only samples that
-were recorded; an empty history means there is no stored session to plot.
+In preview.6 build 5, **Record history** saves readings from Apple or an
+external NUT server. Enable it before collecting samples. In Details, choose
+the clock button (**Browse stored history**), a recorded session, a time range
+and a metric. Turning recording off keeps existing samples on this Mac.
+The bundled **Managed** reader in build 5 shows live measurements and estimated
+session energy. Saving those advanced measurements for later graphs is a
+[change for the next build](https://github.com/pettipol/ups-monitor-macos/pull/24).
+See [privacy and storage](PRIVACY_AUDIT.md).
 
 ## Compatibility, privacy, and accessibility
 
