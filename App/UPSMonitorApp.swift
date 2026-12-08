@@ -235,6 +235,8 @@ private struct MonitorWindow: View {
                     }
                     .help("Local alert settings")
                     .accessibilityLabel("Local alert settings")
+                }
+                if model.canBrowseHistory {
                     Button { Task { await model.openHistoryBrowser() } } label: { Image(systemName: "clock") }
                         .help("Browse stored history")
                         .accessibilityLabel("Browse stored history")
@@ -243,7 +245,7 @@ private struct MonitorWindow: View {
                         set: { enabled in Task { await model.setHistoryRecording(enabled) } }
                     ))
                     .toggleStyle(.switch)
-                    .disabled(model.historyTransition)
+                    .disabled(model.historyTransition || !model.canRecordHistory)
                 }
             }
             .padding(.horizontal, 18)
@@ -332,7 +334,7 @@ private struct MonitorWindow: View {
                 onSelect: { model.select($0) }, onRefresh: { model.refresh() },
                 onExportJSON: model.canExport ? { @MainActor @Sendable [model] in model.export(.json) } : nil,
                 onExportCSV: model.canExport ? { @MainActor @Sendable [model] in model.export(.csv) } : nil,
-                onClearHistory: model.canExport ? { @MainActor @Sendable [model] in Task { await model.clearHistory() } } : nil
+                onClearHistory: model.canClearHistory ? { @MainActor @Sendable [model] in Task { await model.clearHistory() } } : nil
             )
         }
         .sheet(isPresented: $model.showsNUTSettings) {

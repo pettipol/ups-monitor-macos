@@ -10,6 +10,8 @@ import UPSWidgetData
 final class ManagedFrozenOperationalAppTests: XCTestCase {
     @MainActor
     func testFrozenModeRequiresExplicitStartAndNeverEnumeratesProviders() async throws {
+        let historyRoot = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: historyRoot) }
         let reads = FrozenAppReadCounter()
         var factories = 0
         let controller = ManagedSyntheticSessionController(makeProcess: {
@@ -17,7 +19,7 @@ final class ManagedFrozenOperationalAppTests: XCTestCase {
             return FrozenAppProcess()
         })
         let model = makeModel(arguments: ["app", "--managed-frozen-operational-session"],
-                              controller: controller, reads: reads)
+                              controller: controller, reads: reads, historyDirectoryURL: historyRoot)
         await model.startIfNeeded()
         XCTAssertTrue(model.isManagedOperationalMode)
         XCTAssertTrue(model.isSupervisedSession)
@@ -31,7 +33,7 @@ final class ManagedFrozenOperationalAppTests: XCTestCase {
         await model.connectNUT()
         await model.setHistoryRecording(true)
         await model.setAlertsEnabled(true)
-        XCTAssertFalse(model.recordsHistory)
+        XCTAssertTrue(model.recordsHistory, "Recording is an explicit opt-in and does not start the reader")
         XCTAssertTrue(model.energyEstimates.isEmpty)
         XCTAssertFalse(model.canExport)
         let count = await reads.count
@@ -395,8 +397,9 @@ final class ManagedFrozenOperationalAppTests: XCTestCase {
 
     @MainActor
     private func makeModel(arguments: [String], controller: ManagedSyntheticSessionController,
-                           reads: FrozenAppReadCounter) -> MonitorAppModel {
+                           reads: FrozenAppReadCounter, historyDirectoryURL: URL? = nil) -> MonitorAppModel {
         MonitorAppModel(read: { await reads.increment(); return [] },
+            historyDirectoryURL: historyDirectoryURL,
             observesWorkspace: false, isPreview: false, widgetFixtureMode: .disabled,
             widgetSharingBootstrap: .init(directoryURL: { throw ManagedSyntheticError.configuration }, reload: {}),
             launchArguments: arguments, managedSyntheticController: controller,
