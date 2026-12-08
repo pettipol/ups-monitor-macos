@@ -21,6 +21,41 @@ final class AppleBasicWidgetPresentationTests: XCTestCase {
                        UPSWidgetPresentation.mediumMetricIDs, "Managed/NUT presentation keeps its six fields")
     }
 
+    func testBatteryVoltageIsDistinctFromAdvancedFields() throws {
+        let voltage = MonitorMetric(id: .batteryVoltage, value: 25.6, unit: .volts,
+                                    quality: .available, provenance: .reported)
+        let basic = makeSnapshot(metrics: [voltage])
+        try basic.validate()
+        XCTAssertTrue(UPSWidgetPresentation.isAppleBasic(basic))
+        XCTAssertTrue(UPSWidgetPresentation.hasAppleBatteryVoltage(basic))
+        XCTAssertEqual(UPSWidgetPresentation.mediumMetricTitle(.batteryVoltage), "Battery voltage")
+        XCTAssertTrue(UPSWidgetPresentation.metricValue(.batteryVoltage, in: basic).hasSuffix("V · Reported"))
+        XCTAssertFalse(UPSWidgetPresentation.hasAppleBatteryVoltage(makeSnapshot(provider: .nut, metrics: [voltage])))
+        for quality in [MonitorMetricQuality.available, .invalid, .calculating] {
+            let input = MonitorMetric(id: .inputVoltage, value: quality == .available ? 231 : nil,
+                                      unit: .volts, quality: quality, provenance: .reported)
+            let mixed = makeSnapshot(metrics: [voltage, input])
+            try mixed.validate()
+            XCTAssertFalse(UPSWidgetPresentation.isAppleBasic(mixed))
+            XCTAssertEqual(UPSWidgetPresentation.visibleMediumMetricIDs(mixed), [.inputVoltage, .batteryVoltage])
+        }
+        let all = UPSWidgetPresentation.mediumMetricIDs.map {
+            MonitorMetric(id: $0, value: 0, unit: $0.allowedUnit, quality: .available, provenance: .reported)
+        }
+        XCTAssertEqual(UPSWidgetPresentation.visibleMediumMetricIDs(makeSnapshot(metrics: all + [voltage])),
+                       UPSWidgetPresentation.mediumMetricIDs)
+    }
+
+    func testAppleBatteryVoltageRequiresAUsableValue() {
+        XCTAssertFalse(UPSWidgetPresentation.hasAppleBatteryVoltage(makeSnapshot()))
+        for quality in [MonitorMetricQuality.unavailable, .invalid, .calculating, .available] {
+            let voltage = MonitorMetric(id: .batteryVoltage, value: quality == .available ? 0 : nil,
+                                        unit: .volts, quality: quality, provenance: .reported)
+            XCTAssertEqual(UPSWidgetPresentation.hasAppleBatteryVoltage(makeSnapshot(metrics: [voltage])),
+                           quality == .available, "A reported zero remains visible")
+        }
+    }
+
     func testApplePartialCoveragePreservesZeroUnitsAndDegradedFields() {
         for quality in [MonitorMetricQuality.available, .invalid, .calculating] {
             let snapshot = makeSnapshot(metrics: [
@@ -75,8 +110,15 @@ final class AppleBasicWidgetPresentationTests: XCTestCase {
 
     @MainActor
     func testCompactAppleLayoutsRenderAtWidgetSizes() throws {
+        let batteryVoltage = MonitorMetric(id: .batteryVoltage, value: 25.6, unit: .volts,
+                                          quality: .available, provenance: .reported)
+        let mixedFields = UPSWidgetPresentation.mediumMetricIDs.prefix(5).map {
+            MonitorMetric(id: $0, value: 14, unit: $0.allowedUnit, quality: .available, provenance: .reported)
+        } + [batteryVoltage]
         for (name, snapshot) in [
             ("basic", makeSnapshot()),
+            ("basic-voltage", makeSnapshot(metrics: [batteryVoltage])),
+            ("mixed-voltage", makeSnapshot(metrics: mixedFields)),
             ("partial", makeSnapshot(metrics: [MonitorMetric(id: .inputVoltage, value: 0, unit: .volts,
                                                              quality: .available, provenance: .reported)])),
             ("errors", makeSnapshot(metrics: UPSWidgetPresentation.mediumMetricIDs.map {
