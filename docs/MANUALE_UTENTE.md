@@ -1,10 +1,24 @@
 # UPS Monitor Mac preview.6 — Manuale utente
 
-Questo manuale descrive la preview.6, build 5. L’app pubblica arm64 della preview.4 è firmata e notarizzata. [Scarica la preview.4](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.4/UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg) · [Versioni, sorgenti e checksum](https://github.com/pettipol/ups-monitor-macos/releases).
+Questo manuale descrive la preview.6, build 5. La precedente app pubblica era la preview.4. [Versioni, sorgenti e checksum](https://github.com/pettipol/ups-monitor-macos/releases).
+
+Scarica l’immagine arm64 notarizzata e con ticket: [UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg). Verifica lo SHA-256 con il [file checksum pubblicato accanto alla DMG](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg.sha256) e consulta la [release preview.6](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.6) per le note.
+
+Dopo aver aperto l’app installata, scegli l’icona sulla barra dei menu → **Open details** e controlla **App status**. **Apple** indica il percorso nativo delle sorgenti di alimentazione macOS. **Managed** è un lettore separato e resta inattivo finché non scegli **Start operational session**; le letture avanzate richiedono quell’avvio esplicito. La preview.6 comunica al widget un errore terminale del lettore gestito. Il campione conservato resta riferito all’orario mostrato. La regressione dello stato di errore è stata simulata e non provata su hardware reale.
 
 ## Novità della preview.6
 
 Il widget mostra l’esito della lettura gestita e il tempo trascorso dall’ultima misura. Dopo un errore puoi aprire i Dettagli per controllare il messaggio della sessione e l’orario del campione conservato. Una nuova sessione inizia una nuova stima di energia. Consulta i [collaudi hardware](COMPATIBILITY.md) e le [informazioni sulla privacy](PRIVACY_AUDIT.md).
+
+Una sessione breve separata sulla DMG notarizzata preview.6 build 5 ha usato
+un SMC1500I alimentato dalla rete: quattro campioni hanno superato la
+validazione. Dopo Stop, il lettore Managed incluso nel bundle è terminato
+normalmente e ha rilasciato USB. L’app ha riportato carica,
+autonomia stimata, tensioni, frequenze, corrente in uscita, temperatura e
+carico; W e VA erano derivati e Wh stimati sul tempo coperto. Non sono state
+provate l’alimentazione a batteria né la precisione rispetto a un contatore. In
+build 5 le letture Managed non vengono salvate nei grafici dello storico.
+Consulta il [riscontro circoscritto](COMPATIBILITY.md#preview6-notarized-dmg-short-smc1500i-session).
 
 ## Novità della preview.5, build 4
 
@@ -40,6 +54,11 @@ esposte da macOS. Seleziona un UPS dal popover nella barra dei menu; scegli
 **Open details** per aprire la finestra completa. Stato e orario **Captured** si
 riferiscono all’ultima osservazione della sorgente selezionata. Il popover
 contiene **Quit UPS Monitor**.
+
+Chiudere la finestra Dettagli lascia attiva l’app nella barra dei menu. Per
+terminare il monitoraggio e uscire dall’app, apri l’icona nella barra dei menu e
+scegli **Quit UPS Monitor**. Se è attiva una sessione Managed, attendi la
+conferma della pulizia prima di avviarne un’altra.
 
 L’interfaccia Apple fornisce solo le metriche disponibili per quel dispositivo.
 Nel percorso Apple sono stati osservati carica e tensione della batteria;
@@ -117,6 +136,11 @@ Le sessioni gestite disattivano lo storico standard e gli avvisi. Nell’app
 ordinaria, la registrazione è facoltativa tramite **Record history**; disattivarla
 ferma nuove registrazioni ma non cancella quelle esistenti. Storico ed
 esportazioni restano locali e avviati dall’utente. Vedi [privacy e archiviazione](PRIVACY_AUDIT.md).
+Per aprire il grafico dello storico, attiva **Record history** nell’app
+ordinaria; poi, in Dettagli, scegli il pulsante con l’orologio (**Browse stored
+history**). Seleziona una sessione registrata, un intervallo e una metrica. Il
+grafico mostra solo i campioni salvati: se lo storico è vuoto, non ci sono
+sessioni da rappresentare.
 
 ## Compatibilità, privacy e accessibilità
 
@@ -140,8 +164,9 @@ da backup o snapshot del filesystem.
 L’app espone etichette per la carica e le metriche del widget; le righe energia
 hanno una descrizione accessibile combinata. VoiceOver, testo ingrandito e tutti
 i controlli interattivi non sono stati qualificati in modo completo. Quando
-segnali un problema, indica versione di macOS, build dell’app, vista e passaggi
-per riprodurlo.
+segnali un problema, apri un’issue nel [tracker pubblico](https://github.com/pettipol/ups-monitor-macos/issues)
+e indica versione di macOS, build dell’app, vista e passaggi per riprodurlo.
+Non pubblicare numeri di serie o log di sistema completi.
 
 ## Risoluzione dei problemi
 

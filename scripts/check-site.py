@@ -10,10 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 PROJECT = "/pettipol/ups-monitor-macos/"
 PUBLIC_DOWNLOADS = {
-    "releases/download/v0.1.0-preview.4/": {
-        "UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg",
-    },
     "releases/download/v0.1.0-preview.6/": {
+        "UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg",
+        "UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg.sha256",
         "ups-monitor-macos-0.1.0-preview.6-source.tar.gz",
         "ups-monitor-macos-0.1.0-preview.6-source.tar.gz.sha256",
     },

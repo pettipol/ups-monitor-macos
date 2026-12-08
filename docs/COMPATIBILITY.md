@@ -6,6 +6,7 @@ not promise support beyond the evidence recorded here.
 | Area | Evidence | Status / limit |
 |---|---|---|
 | Public releases preview.4 app and preview.5 source | Preview.4 arm64 DMG SHA-256 `7653b139eda51c45d7203ba879fff6fb364ea8f73ce6f1583326bcfcb99a679a`. Preview.5 source archive and checksum are public release assets. | Preview.4's widget has no route to open Details. Preview.5 source adds the route; opening its URL was verified in the local development build. A normal click on an uncovered desktop widget remains unverified. The preview.5 source archive is not an app binary. These release facts add no UPS compatibility; hardware evidence remains limited to the specific SMC1500I trials below. |
+| Preview.6 notarized DMG, brief SMC1500I session | Four valid samples; after normal Stop, the bundled reader exited and USB was released. See [brief preview.6 session](#preview6-notarized-dmg-short-smc1500i-session). | One short session on mains only. Battery operation and energy-meter accuracy were not tested. Managed history graphs are not available in build 5; Wh is a session estimate over covered time. |
 | H17 managed app, preview.3 build 2 (2026-11-30) | Two normal-app Start/Stop sessions produced 10 and 6 valid samples. Both readers exited with code 0, released USB and closed both streams. The app quit. The medium desktop widget showed retained readings, estimated Wh, coverage and stale state. | Energy in this build used the app polling clock. Preview.4 corrects that calculation. The hardware trial was bounded to one SMC1500I and the two sessions described below. |
 | H16 continuous app on SMC1500I (2026-11-30) | 722 consecutive samples over 3,603 seconds, zero missed slots. The signed app and its installed medium desktop widget displayed measurements. The widget subsequently showed **Stopped · stale · On line**. | The Stop request reached the reader. It released USB and exited with code 1 and `guard_error`. The app showed **Read failed** and quit normally. Clean Stop and routine operation remain open. [Details](#smc1500i-continuous-app-and-widget). |
 | H15 bounded terminal trial, candidate E117, SMC1500I (2026-11-28) | Eight fresh samples were observed during 35 seconds of capture. Stop was requested while active and returned code 0; owned resources were released. | Terminal evidence for this candidate and run only. It does not demonstrate continuous monitoring, GUI or widget behavior, or a distributable binary. |
@@ -31,6 +32,24 @@ not promise support beyond the evidence recorded here.
 | Offscreen visual probe | Eight synthetic widget/menu/energy component canvases rendered locally with ImageRenderer | Partial raster review only. Progress controls are placeholders; the ordinary/accessibility-requested pair was pixel-identical. No installed-widget, enlarged-text or VoiceOver qualification. |
 | Earlier production UI and history | On 2026-10-11, a production-mode app session showed fresh native UPS data; manual refresh, history controls, short exports and normal quit/reopen were observed. | These historical checks do not establish current compatibility, driver behavior, full UI coverage, VoiceOver support or daily-use qualification. |
 | Energy estimates | Preview.4 replayed both H17 recordings through the operational reader, app and widget store. Wh and coverage matched an independent integration based on the time of each active-power observation. Tests included a skipped sample, a missing slot and a duplicate after a read error. | Wh are estimated from driver-derived watts. Accuracy against a reference energy meter has not been measured. |
+
+## Preview.6 notarized DMG short SMC1500I session
+
+A short session with the notarized preview.6 build 5 DMG used one APC
+Smart-UPS C 1500 (SMC1500I) on mains. Four samples passed validation. The app
+reported battery charge, estimated runtime,
+battery voltage, input and output voltage, input and output frequency, output
+current, temperature and load. Active watts and apparent volt-amperes were
+derived from load fractions and nominal ratings. Wh was an estimate over the
+covered interval, not a meter reading. After Stop, the bundled Managed reader
+exited normally and released USB.
+
+This was one short session. Battery operation, energy-meter accuracy, sustained
+use and other UPS models were not tested. Managed readings are not recorded in
+the standard history graphs in build 5; session Wh remains an in-memory estimate.
+No individual readings, timestamps, identifiers or private report contents are
+reproduced here. This result is separate from the two H17 preview.3 sessions
+below.
 
 ## SMC1500I continuous app and widget
 

@@ -38,12 +38,13 @@
               missing values.
             </p>
             <div class="actions">
-              <a class="button" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.4/UPS-Monitor-0.1.0-preview.4-macOS-arm64.dmg">Download preview.4 app</a>
+              <a class="button" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg">Download preview.6 app</a>
+              <a class="button secondary" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg.sha256">App SHA-256</a>
               <a class="button secondary" href="https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/ups-monitor-macos-0.1.0-preview.6-source.tar.gz">Download preview.6 source</a>
-              <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.4">App release notes and SHA-256</a>
+              <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.6">Preview.6 release notes</a>
             </div>
             <p class="fine">
-              Preview.4 remains the notarized app for Apple silicon. Preview.6 is a source release; preview.5 introduced widget-to-Details navigation, Apple basic-reading guidance and App status. Preview.6 distinguishes reader failure from clean Stop and advances the displayed sample age.
+              Download the notarized preview.6 app for Apple silicon. Preview.5 introduced widget-to-Details navigation, Apple basic-reading guidance and App status. Preview.6 distinguishes reader failure from clean Stop and advances the displayed sample age. Source archive and checksum are available separately.
             </p>
           </div>
           <figure>
@@ -80,8 +81,9 @@
             <article class="card">
               <h3>Local history</h3>
               <p>
-                Opt in to local SQLite recording, browse saved observations and export JSON or CSV. No
-                account, telemetry or cloud service required.
+                In preview.6, Apple and external NUT sources support local recording, graphs and JSON
+                or CSV export. The Managed USB reader shows current readings and estimated energy for
+                the session. Managed readings are not saved to these graphs in this version.
               </p>
             </article>
           </div>
@@ -119,7 +121,7 @@
               WidgetKit decides when the desktop redraws.
             </p>
             <p>
-              Preview.5 introduced a route from both widget sizes to Details; preview.4 does not include this route. In preview.6, the widget distinguishes reader failure from clean Stop and its displayed sample age advances. This regression was simulated; preview.6 has not been tested on real hardware. If macOS only reports charge, start Managed for advanced metrics.
+              Preview.5 introduced a route from both widget sizes to Details; preview.4 does not include this route. In preview.6, the widget distinguishes reader failure from clean Stop and its displayed sample age advances. This regression was simulated; a separate brief preview.6 hardware session is recorded below. If macOS only reports charge, start Managed for advanced metrics.
             </p>
             <div class="sizes">
               <div>
@@ -166,7 +168,10 @@
             <p>
               One APC Smart-UPS C 1500 (SMC1500I) has been observed in bounded hardware trials,
               including an hour of continuous samples and a medium desktop widget. Clean Stop was seen
-              in two H17 preview.3 sessions. The preview.6 failure-state regression was simulated, not
+              in two H17 preview.3 sessions. A separate brief session on the notarized preview.6 build 5
+              DMG produced four valid samples on mains and ended with a normal Stop and USB release; its
+              battery operation and energy-meter accuracy remain untested; its measurements and limits are
+              in the compatibility record. The preview.6 failure-state regression was simulated, not
               tested on hardware. This is limited evidence, not broad compatibility or daily-use qualification.
             </p>
           </div>
@@ -183,7 +188,7 @@
           <details>
             <summary>Can I download an app?</summary>
             <p>
-              Preview.4 provides a notarized arm64 app DMG. Preview.6 is a public source release, not an app binary. Preview.5 introduced the Details route and Apple guidance; preview.6 adds widget failure and advancing-age behavior. See the
+              Download the notarized preview.6 arm64 app DMG. The source archive is a separate developer download. Preview.5 introduced the Details route and Apple guidance; preview.6 adds widget failure and advancing-age behavior. See the
               <a href="https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.6"
                 >release page</a
               > and the manual for build and setup details.
