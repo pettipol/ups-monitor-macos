@@ -1,26 +1,27 @@
-# UPS Monitor Mac preview.6 — User Manual
+# UPS Monitor Mac preview.7 — User Manual
 
-This manual covers preview.6, build 5. The previous public app was preview.4. [Release history, source archives and checksums](https://github.com/pettipol/ups-monitor-macos/releases).
+This manual covers preview.7, build 6. The previous notarized app was preview.6, build 5. [Release history, source archives and checksums](https://github.com/pettipol/ups-monitor-macos/releases).
 
-Download the notarized, stapled Apple-silicon image: [UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg). Verify its SHA-256 with the [checksum file published alongside the DMG](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.6/UPS-Monitor-0.1.0-preview.6-macOS-arm64.dmg.sha256) and see the [preview.6 release page](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.6) for release notes.
+Download the notarized, stapled Apple-silicon image: [UPS-Monitor-0.1.0-preview.7-macOS-arm64.dmg](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.7/UPS-Monitor-0.1.0-preview.7-macOS-arm64.dmg). Verify its SHA-256 with the [checksum file published alongside the DMG](https://github.com/pettipol/ups-monitor-macos/releases/download/v0.1.0-preview.7/UPS-Monitor-0.1.0-preview.7-macOS-arm64.dmg.sha256) and see the [preview.7 release page](https://github.com/pettipol/ups-monitor-macos/releases/tag/v0.1.0-preview.7) for release notes.
 
 After opening the installed app, use the menu-bar icon → **Open details** and check **App status**. **Apple** identifies the native macOS power-source path. **Managed** is a separate reader and remains idle until you choose **Start operational session**; advanced readings require that explicit start. Preview.6 carries a terminal managed-reader failure through to the widget. Any retained sample belongs to its displayed capture time. This failure-state regression was simulated, not tested on real hardware.
 
-## Changes in preview.6
+## Changes in preview.7
 
-The widget shows the outcome of a managed capture and the age of the last measurement. After a reader error, open Details to check the session message and the time of the retained sample. A new session starts a new energy estimate. See the [hardware trials](COMPATIBILITY.md) and [privacy information](PRIVACY_AUDIT.md).
+Build 6 can show Apple battery voltage in an available cell of the medium widget. It also adds opt-in recording of Managed readings to local history graphs. The history path was checked with synthetic cases and offline replay of four real SMC1500I samples acquired on preview.6, including SQLite close/reopen, graphs and exports. This replay is not a new preview.7 USB session. The physical USB session below remains evidence for preview.6 build 5 and its bundled reader. See the [hardware trials](COMPATIBILITY.md) and [privacy information](PRIVACY_AUDIT.md).
 
 A separate short session on the notarized preview.6 build 5 DMG used one
 SMC1500I on mains: four samples passed validation. After Stop, the bundled
 Managed reader exited normally and released USB. The app reported the
 charge, estimated runtime, voltages, frequencies, output current, temperature
 and load; W and VA were derived, and Wh was estimated over covered time. This
-does not test battery operation or meter accuracy. Managed readings are not
-saved to the standard history graphs in build 5. See the [scoped record](COMPATIBILITY.md#preview6-notarized-dmg-short-smc1500i-session).
+does not test battery operation or meter accuracy. Build 5 did not save Managed
+readings to the standard history graphs. This physical trial does not test the
+new graph path in preview.7. See the [scoped record](COMPATIBILITY.md#preview6-notarized-dmg-short-smc1500i-session).
 
 ## Installing the app and widget
 
-Open the preview.6 disk image in Finder, drag **UPS Monitor** to Applications,
+Open the preview.7 disk image in Finder, drag **UPS Monitor** to Applications,
 eject the image and open the installed copy. Control-click an empty area of the
 desktop, choose **Edit Widgets**, search for **UPS Monitor** and add the medium
 size to see voltage, load and power. The public disk image includes the reader.
@@ -29,8 +30,7 @@ Its advanced USB mode requires Apple silicon and macOS 27 or later.
 ![Medium widget with a synthetic Apple sample and instructions for advanced readings](images/widget-apple-basic-preview5-synthetic.png)
 
 For the full set of readings, open the menu-bar icon and choose **Open details**.
-The installed build 5 also brought Details to the foreground when its widget
-link was opened directly. Opening Details preserves the current reader state.
+Opening Details preserves the current reader state.
 
 ![Synthetic medium widget preview: estimated Wh and coverage](images/managed-energy-widget-synthetic.png)
 
@@ -74,16 +74,17 @@ use. See [the recorded trials](COMPATIBILITY.md#smc1500i-continuous-app-and-widg
 
 ## Reading the widget
 
-**Seeing charge and six “Not reported” values?** Look at the provider beside the model name. **Apple** means the latest sample came from macOS. With the public preview.6 disk image, choose the menu-bar icon → **Open details** → **Managed** → **Start operational session** to request advanced readings. **11 sec ago** gives the sample age when WidgetKit last drew it. The displayed age may stay fixed until WidgetKit draws again. **Captured** and **App status** show the sample time and read state. **On line** describes mains power at that observation. The widget alone cannot establish whether the app is running now.
+**Seeing charge and several “Not reported” values?** Look at the provider beside the model name. **Apple** means the latest sample came from macOS. The medium widget can show Apple battery voltage when reported. With the public preview.7 disk image, choose the menu-bar icon → **Open details** → **Managed** → **Start operational session** to request advanced readings. **11 sec ago** gives the sample age when WidgetKit last drew it. The displayed age may stay fixed until WidgetKit draws again. **Captured** and **App status** show the sample time and read state. **On line** describes mains power at that observation. The widget alone cannot establish whether the app is running now.
 
 Add **UPS Monitor** from the macOS Notification Center widget gallery to the
 desktop. The extension reads the app's sanitized shared snapshot; it does not
 query the UPS itself. The small widget shows the source/provider header,
 battery **Charge**, charge bar when available, online/on-battery/unknown status,
 capture time and age. The medium widget adds **Runtime**, **Load**, **Real power**,
-**Input voltage**, **Output voltage**, and **Apparent power**; it also shows
-estimated energy and covered time when the active managed session supplies
-them. Values unavailable from the selected source remain explicitly unavailable.
+**Input voltage**, **Output voltage**, and **Apparent power**; it can also show
+**Battery voltage** when Apple reports it. Estimated energy and covered time
+appear when the active managed session supplies them. Values unavailable from
+the selected source remain explicitly unavailable.
 Metric provenance may say **driver-derived**: in the managed reader, W and VA
 are derived from load fractions and nominal ratings, not measured by an energy
 meter.
@@ -118,13 +119,21 @@ Input and UPS channels are separate; **UPS** is not a physical output-location
 measurement. Missing power or insufficient coverage yields **Energy not
 available**, not `0 Wh`. Details: [energy UI contract](ENERGY_UI.md).
 
-In preview.6 build 5, **Record history** saves readings from Apple or an
-external NUT server. Enable it before collecting samples. In Details, choose
-the clock button (**Browse stored history**), a recorded session, a time range
-and a metric. Turning recording off keeps existing samples on this Mac.
-The bundled **Managed** reader in build 5 shows live measurements and estimated
-session energy. Saving those advanced measurements for later graphs is a
-[change for the next build](https://github.com/pettipol/ups-monitor-macos/pull/24).
+**Record history** is off by default. Turn it on in Details to save samples
+locally. Apple and external NUT readings can be recorded; preview.7 also records
+Managed measurements while a session is active. If recording is enabled during
+a session, the current sample can be recorded as well. Choose the clock button
+(**Browse stored history**), a session, time range and metric to view the graphs.
+The archive remains available after Stop, and sessions stay separate. Repeated
+samples are deduplicated; missing intervals appear as gaps rather than zero
+values. Turning recording off keeps existing samples on this Mac.
+
+Export history as JSON or CSV. JSON preserves the explicit gap marker; CSV
+includes metric values, quality and provenance. Exports can contain timestamps
+and session-correlated identifiers. The preview.7 graph and export checks used
+synthetic cases and offline replay of four real SMC1500I samples acquired on
+preview.6. No sample values are included here. This is not a new physical
+Managed-history trial or USB session in preview.7.
 See [privacy and storage](PRIVACY_AUDIT.md).
 
 ## Compatibility, privacy, and accessibility
